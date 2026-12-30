@@ -1,0 +1,168 @@
+import * as THREE from 'three'
+import type { AssetDef, GameMap } from '../domain/types'
+import { neighbours, PATH, WATER } from '../domain/map'
+import { Relief, vnoise } from '../domain/relief'
+import { pickPoint } from '../domain/walk'
+import { starterAssets } from '../domain/assets'
+import { hash } from '../domain/util'
+import { Batch, shadowBatch } from './batch'
+import { leafDepth, MAT, propMaterial, U } from './surface'
+import { floraMaterial, floraMesh, groundMaterial, groundMesh, SoilMap, type SoilU, waterMaterial, waterMesh } from './terrain'
+import { Geo, shade } from './geo'
+import { propModel, type PropModel } from './props'
+
+function portal() {
+  const g = new Geo(8).skin({ '#57504a': MAT.rock, '#7a2f2a': MAT.glow, '#d8683a': MAT.glow, '#e4574a': MAT.gem }), s = '#57504a'
+  g.box(0, .03, .02, 1, .06, .5, shade(s, .8)); g.box(0, .08, .02, .84, .05, .38, s)
+  for (const k of [-1, 1]) { g.box(k * .32, .2, 0, .26, .22, .3, shade(s, .8)); for (let i = 0; i < 4; i++) g.at(k * (.31 - i * .012), .38 + i * .16, 0, () => g.box(0, 0, 0, .19 - i * .008, .15, .21, i % 2 ? s : shade(s, 1.1)), 0, k * i * .07); g.at(k * .47, .06, .1, () => g.cone(.05, .3, shade(s, .9), 5), 0, 0, -k * .3); g.ball(k * .32, 1.13, 0, .05, .07, .05, '#e4574a', { seg: 6, rows: 4, flat: true }) }
+  g.box(0, 1.0, 0, .9, .15, .26, shade(s, 1.12)); g.box(0, 1.1, 0, .3, .1, .22, s); g.ball(0, 1.17, .04, .075, .09, .075, '#e4574a', { seg: 6, rows: 4, flat: true })
+  g.at(0, .52, 0, () => g.ball(0, 0, 0, .23, .42, .02, '#7a2f2a', { seg: 14 })); g.at(0, .52, .02, () => g.ball(0, 0, 0, .14, .29, .02, '#d8683a', { seg: 12 })); return g
+}
+let mosaic: THREE.Texture | null = null
+/** Qahramon maydonchasidagi o‘yma tosh doira. Bir marta chiziladi. */
+function medallion() {
+  if (mosaic) return mosaic
+  const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d')!; x.translate(S / 2, S / 2)
+  const disc = (r: number, f: string) => { x.fillStyle = f; x.beginPath(); x.arc(0, 0, r, 0, 7); x.fill() }
+  const star = (n: number, R: number, r: number, f: string, a = 0, st = '') => { x.beginPath(); for (let i = 0; i < n * 2; i++) { const t = a + i * Math.PI / n, k = i % 2 ? r : R; x[i ? 'lineTo' : 'moveTo'](Math.cos(t) * k, Math.sin(t) * k) } x.closePath(); x.fillStyle = f; x.fill(); if (st) { x.strokeStyle = st; x.lineWidth = 5; x.stroke() } }
+  // Eskirgan tosh doira: halqalar, o‘yma sakkiz qirrali yulduz, bronza hoshiya
+  const line = (r: number, w: number, f: string) => { x.strokeStyle = f; x.lineWidth = w; x.beginPath(); x.arc(0, 0, r, 0, 7); x.stroke() }
+  disc(250, '#4a443c'); disc(240, '#6d6557'); for (let i = 0; i < 24; i++) { const t = i * Math.PI / 12; x.strokeStyle = '#38332c'; x.lineWidth = 4; x.beginPath(); x.moveTo(Math.cos(t) * 190, Math.sin(t) * 190); x.lineTo(Math.cos(t) * 240, Math.sin(t) * 240); x.stroke() }
+  disc(190, '#3d3831'); disc(180, '#625a4d'); line(185, 5, '#8a6d3f'); star(8, 172, 118, '#4b453b', 0, '#2f2b25'); star(8, 150, 104, '#6f6657', Math.PI / 8, '#2f2b25'); star(8, 92, 60, '#3d3831', 0, '#8a6d3f'); line(40, 5, '#8a6d3f'); disc(22, '#4b453b')
+  x.globalCompositeOperation = 'source-atop'; for (let i = 0; i < 1500; i++) { const a = hash(i) * 6.28, r = Math.sqrt(hash(i + 7e3)) * 250, k = hash(i + 3e3); x.fillStyle = k > .5 ? `rgba(190,176,150,${.05 + k * .1})` : `rgba(20,16,12,${.08 + k * .25})`; x.beginPath(); x.arc(Math.cos(a) * r, Math.sin(a) * r, 1 + k * 7, 0, 7); x.fill() }
+  for (let i = 0; i < 9; i++) { let a = hash(i + 40) * 6.28, X = Math.cos(a) * 230, Y = Math.sin(a) * 230; x.strokeStyle = 'rgba(20,16,12,.6)'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(X, Y); a += Math.PI; for (let k = 0; k < 6; k++) { X += Math.cos(a + (hash(i * 9 + k) - .5) * 2) * 26; Y += Math.sin(a + (hash(i * 9 + k) - .5) * 2) * 26; x.lineTo(X, Y) } x.stroke() }
+  mosaic = new THREE.CanvasTexture(c); mosaic.colorSpace = THREE.SRGBColorSpace; mosaic.anisotropy = 4; return mosaic
+}
+/** Kattaligi va burilishi katakka qarab doim bir xil chiqadi. */
+export const itemRot = (d: AssetDef, i: number) => d.kind === 'tree' || d.kind === 'rock' || d.kind === 'crystal' || d.kind === 'bush' || d.kind === 'box' ? hash(i) * 6.28 : d.kind === 'tower' || d.kind === 'castle' ? Math.PI / 4 : hash(i) > .5 ? 0 : Math.PI / 2
+
+const GC = new THREE.Color(), CH = 8, sat = (v: number) => v < 0 ? 0 : v > 1 ? 1 : v
+// Soya yo‘nalishi: kamera burchagi (45°) va quyosh burchagidan
+const SA = Math.PI / 4 - 1.2 + Math.PI, SX = Math.sin(SA), SZ = Math.cos(SA)
+/** Yerdagi yorug‘lik dog‘i. */
+export function glowBatch(parent: THREE.Object3D, cap: number) {
+  return new Batch(parent, new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, vertexShader: 'varying vec2 u;varying vec3 c;void main(){u=position.xz;c=instanceColor;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}', fragmentShader: 'varying vec2 u;varying vec3 c;void main(){float a=max(0.,1.-length(u));gl_FragColor=vec4(c*a*a,0.);}' }), cap, false, true)
+}
+/** Yumshoq tutun yoki bulut: kameraga qaragan yoki yerga yotgan doira. */
+function puffBatch(parent: THREE.Object3D, cap: number, color: string, a: number, flat = false) {
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { c: { value: new THREE.Color(color) }, ...U }, vertexShader: flat ? 'varying vec2 u;varying vec2 w;void main(){u=position.xy*2.;w=vec2(instanceMatrix[3].x,instanceMatrix[3].z);gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position.x,0.,-position.y,1.);}' : 'varying vec2 u;varying vec2 w;void main(){u=position.xy*2.;w=vec2(0.);vec4 p=modelViewMatrix*vec4(instanceMatrix[3].xyz,1.);p.xy+=position.xy*2.*length(instanceMatrix[0].xyz);gl_Position=projectionMatrix*p;}',
+    fragmentShader: `varying vec2 u;varying vec2 w;uniform vec3 c;uniform float uNight;uniform mediump sampler2DArray uTex;void main(){float r=length(u);if(r>1.)discard;float n=${flat ? 'texture(uTex,vec3(u*.22+w*.13,9.)).r*.9+texture(uTex,vec3(u*.5+w*.3,0.)).r*.6' : '.75'};float a=smoothstep(1.,.15,r)*smoothstep(.42,.8,n*(1.25-r*.55))*${a.toFixed(2)};gl_FragColor=vec4(c*mix(1.,.3,uNight),a);}` })
+  return new Batch(parent, new THREE.PlaneGeometry(1, 1), m, cap, false)
+}
+/** Xaritaning ko‘rinishi: yer, buyumlar, chiqish joyi va baza. Muharrir ham, o‘yin ham shuni ishlatadi. */
+export class MapScene {
+  group = new THREE.Group()
+  relief: Relief; private soil: SoilMap; private su: SoilU = { uA: { value: null }, uB: { value: null }, uBox: { value: new THREE.Vector4() } }; private mats: THREE.Material[]
+  private far: THREE.Mesh[] = []; private edge: THREE.LineLoop | null = null
+  /** Muharrirda: o‘yin maydonining chegara chizig‘i */
+  showEdge = false
+  /** Yer 8×8 katakli bo‘laklarda: chizganda faqat o‘zgargani qayta quriladi, ekrandan tashqaridagisi chizilmaydi. */
+  private chunks = new Map<string, { busy: string; mesh: THREE.Mesh[] }>()
+  private glow: Batch; private smoke: Batch; private flies: Batch; private spots: { x: number; y: number; z: number; c: string; s: number }[] = []; private pipes: { x: number; y: number; z: number }[] = []; private t = 0; private W = 0; private D = 0
+  private models = new Map<string, { key: string; m: PropModel; body: Batch; head?: Batch }>()
+  private medal: Batch; private portal: Batch; private spawn: Batch; shadows: Batch
+  showSpawn = false
+  constructor(parent: THREE.Object3D, private hi: boolean, private shadowsOn: boolean, E = 13) {
+    parent.add(this.group); this.relief = new Relief(E); this.soil = new SoilMap(hi ? 8 : 6)
+    this.mats = [groundMaterial(this.su), propMaterial(), waterMaterial(this.su), floraMaterial()]
+    this.glow = glowBatch(this.group, 16); this.smoke = puffBatch(this.group, 32, '#8b8580', .45);
+    this.flies = new Batch(this.group, new THREE.OctahedronGeometry(.018, 0), new THREE.MeshBasicMaterial({ color: '#d8b860' }), 40, false)
+    this.medal = new Batch(this.group, new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: medallion(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), 2); this.medal.mesh.castShadow = false
+    this.portal = new Batch(this.group, portal().build(), propMaterial(), 1)
+    const g = new Geo(20); g.loft([{ y: 0, rx: .36, c: '#6d6557' }, { y: .03, rx: .34, c: '#6d6557' }, { y: .031, rx: .26, c: '#3d4a5c' }, { y: .04, rx: .02, c: '#3d4a5c' }]); g.at(0, .55, 0, () => g.loft([{ y: 0, rx: .003, c: '#a8813f' }, { y: .22, rx: .13, c: '#a8813f' }, { y: .3, rx: .1, c: '#c9a35a' }], {}))
+    this.spawn = new Batch(this.group, g.build(), propMaterial(), 1); this.shadows = shadowBatch(this.group, 128)
+  }
+  model(d: AssetDef) {
+    const key = JSON.stringify([d.kind, d.form, d.shape, d.colors, d.tower?.attack]); let e = this.models.get(d.id)
+    if (e && e.key !== key) { e.body.dispose(); e.head?.dispose(); e = undefined }
+    if (!e) { const m = propModel(d, this.hi); e = { key, m, body: new Batch(this.group, m.body.build(), propMaterial(d.kind === 'tree' ? .022 : d.kind === 'bush' ? .02 : 0, m.body.leafy), 16), head: m.head && new Batch(this.group, m.head.build(), propMaterial(), 16) }; if (m.body.leafy && this.shadowsOn) e.body.shadeWith(leafDepth()); this.models.set(d.id, e) }
+    return e
+  }
+  setTerrain(m: GameMap) {
+    const R = this.relief, dirty = R.update(m), old = new Set(this.chunks.keys()), hi = this.hi, near = (x0: number, z0: number, x1: number, z1: number) => { if (!dirty) return false; for (let z = Math.max(0, z0 + R.E - 1); z < Math.min(R.H, z1 + R.E + 1); z++) for (let x = Math.max(0, x0 + R.E - 1); x < Math.min(R.W, x1 + R.E + 1); x++) if (dirty[z * R.W + x]) return true; return false }
+    this.W = m.w; this.D = m.h; U.uLand.value.set(m.w, m.h, 1, 0)
+    if (dirty) { this.soil.update(R, dirty); this.su.uA.value = this.soil.a; this.su.uB.value = this.soil.b; this.su.uBox.value.set(-R.E, -R.E, 1 / R.W, 1 / R.H) }
+    const busy = (x: number, z: number) => { const a = Math.floor(x), b = Math.floor(z); return a >= 0 && b >= 0 && a < m.w && b < m.h && !!m.items[b * m.w + a] && Math.hypot(x - a - .5, z - b - .5) < .3 }
+    const make = (id: string, x0: number, z0: number, x1: number, z1: number, out: boolean) => {
+      let items = ''; if (!out) for (let b = z0; b < z1; b++) for (let a = x0; a < x1; a++) items += m.items[b * m.w + a] ? 'b' : ' '
+      old.delete(id); const was = this.chunks.get(id); if (was && was.busy === items && !near(x0, z0, x1, z1)) return
+      this.drop(id); const mesh: THREE.Mesh[] = [], add = (g: THREE.BufferGeometry, i: number, cast = false) => { if (!g.index?.count) return g.dispose(); const o = new THREE.Mesh(g, this.mats[i]); o.receiveShadow = true; o.castShadow = cast; o.matrixAutoUpdate = false; if (i === 2) o.renderOrder = 1; this.group.add(o); mesh.push(o) }
+      add(groundMesh(R, x0, z0, x1, z1, out ? 2 : hi ? 1 : 2), 0); add(waterMesh(R, x0, z0, x1, z1), 2)
+      const k = 6, f = out ? floraMesh(R, busy, hi, Math.max(x0, -k), Math.max(z0, -k), Math.min(x1, m.w + k), Math.min(z1, m.h + k), .7) : floraMesh(R, busy, hi, x0, z0, x1, z1); add(f.flora, 3); add(f.stones, 1)
+      this.chunks.set(id, { busy: items, mesh })
+    }
+    for (let z = 0; z < m.h; z += CH) for (let x = 0; x < m.w; x += CH) make(x + ',' + z, x, z, Math.min(x + CH, m.w), Math.min(z + CH, m.h), false)
+    const E = R.E; make('n', -E, -E, m.w + E, 0, true); make('s', -E, m.h, m.w + E, m.h + E, true); make('w', -E, 0, 0, m.h, true); make('e', m.w, 0, m.w + E, m.h, true)
+    for (const id of old) this.drop(id)
+    if (dirty) this.horizon(m)
+  }
+  /** Tuman ichidagi cheksiz tekislik va (muharrirda) maydon chegarasi. */
+  private horizon(m: GameMap) {
+    for (const o of this.far.splice(0)) { this.group.remove(o); o.geometry.dispose() } if (this.edge) { this.group.remove(this.edge); this.edge.geometry.dispose(); (this.edge.material as THREE.Material).dispose(); this.edge = null }
+    const E = this.relief.E - 1, B = 90, w = m.w, h = m.h
+    for (const [x0, z0, x1, z1] of [[-B, -B, w + B, -E], [-B, h + E, w + B, h + B], [-B, -E, -E, h + E], [w + E, -E, w + B, h + E]]) { const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, .3, (z0 + z1) / 2), o = new THREE.Mesh(g, this.mats[0]); this.group.add(o); this.far.push(o) }
+    if (!this.showEdge) return
+    const p: number[] = [], N = 4, put = (x: number, z: number) => p.push(x, Math.max(this.relief.at(x, z), this.relief.sea(x, z)) + .04, z)
+    for (let i = 0; i < w * N; i++) put(i / N, 0); for (let i = 0; i < h * N; i++) put(w, i / N); for (let i = w * N; i > 0; i--) put(i / N, h); for (let i = h * N; i > 0; i--) put(0, i / N)
+    this.edge = new THREE.LineLoop(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p, 3)), new THREE.LineBasicMaterial({ color: '#e0c48a', transparent: true, opacity: .55 })); this.edge.renderOrder = 3; this.group.add(this.edge)
+  }
+  private drop(id: string) {
+    const c = this.chunks.get(id); if (!c) return
+    for (const o of c.mesh) { this.group.remove(o); o.geometry.dispose() } this.chunks.delete(id)
+  }
+  /** Jonli mayda narsalar: bulut, tutun, tungi chiroq va yaltiroqqurtlar. */
+  tick(dt: number, day = 1) {
+    U.uLand.value.set(this.W, this.D, 1, 0); this.t += dt; const t = this.t, n = 1 - day, W = this.W, D = this.D, k = this.hi ? 1 : 0
+    this.glow.begin(); for (const g of this.spots) this.glow.color(this.glow.put(g.x, g.y + .06, g.z, 0, g.s * (1 + Math.sin(t * 5 + g.x) * .02)), GC.set(g.c).multiplyScalar(.06 + .62 * n)); this.glow.end()
+    this.smoke.begin(); for (const p of this.pipes) for (let i = 0; i < 5; i++) { const q = (t * .28 + i / 5) % 1; this.smoke.put(p.x + q * .3 + Math.sin(t + i) * .03, p.y + q * .9, p.z - q * .3, 0, (.05 + q * .17) * Math.min(1, (1 - q) * 3)) } this.smoke.end()
+    this.flies.begin(); if (n > .3) for (let i = 0; i < (k ? 36 : 16); i++) { const x = hash(i) * W + Math.sin(t * .5 + i) * .8, z = hash(i + 50) * D + Math.cos(t * .4 + i * 2) * .8, y = this.relief.at(x, z), q = Math.max(0, Math.sin(t * 2 + i * 1.7)); if (q > 0) this.flies.put(x, y + .4 + hash(i + 9) * .9 + Math.sin(t + i) * .15, z, 0, q * n) } this.flies.end()
+  }
+  setItems(m: GameMap, assets: Map<string, AssetDef>, baseAsset?: AssetDef, extra?: { begin(): void; draw(): void }) {
+    for (const e of this.models.values()) { e.body.begin(); e.head?.begin() }
+    this.shadows.begin(); this.portal.begin(); this.spawn.begin(); this.medal.begin()
+    this.spots = []; this.pipes = []; const R = this.relief
+    // Telefonda: quyoshdan teskari tomonga cho‘zilgan yumshoq soya
+    const sh = (x: number, _y: number, z: number, r: number, h = 0) => { if (!this.shadowsOn) { const X = x + SX * h * .32, Z = z + SZ * h * .32; this.shadows.lay(X, R.at(X, Z) + .035, Z, R.slope(X, Z, .35), Math.atan2(SX, SZ), r * .8, r * .8 + h * .3) } }
+    m.items.forEach((id, i) => {
+      const d = id && assets.get(id); if (!d) return
+      const e = this.model(d), x = i % m.w + .5, z = ((i / m.w) | 0) + .5, nat = d.kind === 'tree' || d.kind === 'rock' || d.kind === 'bush', y = nat ? R.at(x, z) - .02 : R.foot(x, z, .32), s = d.kind === 'tree' ? 1.12 + hash(i + 3) * .5 : nat ? .9 + hash(i + 3) * .35 : 1, rot = itemRot(d, i)
+      e.body.put(x, y, z, rot, s); e.head?.put(x, y + e.m.headY, z, rot); sh(x, y, z, .5, Math.min(1.4, e.m.height * .7))
+      if (d.kind === 'lamp') this.spots.push({ x, y, z, c: d.colors.accent, s: 1.7 }); else if (d.kind === 'crystal') this.spots.push({ x, y, z, c: d.colors.main, s: 1.1 }); else if (d.kind === 'house') this.spots.push({ x, y, z, c: '#ffb347', s: 1.2 })
+      if (d.kind === 'house' && d.form === 0) { const w = .55 + d.shape.b * .25, h = .3 + d.shape.a * .35 + .04 + (.2 + d.shape.c * .3) + .16, X = w * .25, Z = -.1; this.pipes.push({ x: x + X * Math.cos(rot) + Z * Math.sin(rot), y: y + h, z: z - X * Math.sin(rot) + Z * Math.cos(rot) }) }
+    })
+    this.wild(m, assets, sh)
+    const ctr = (i: number) => { const x = i % m.w + .5, z = ((i / m.w) | 0) + .5; return [x, R.at(x, z), z] as const }
+    if (m.start >= 0) { const [x, y, z] = ctr(m.start), n = neighbours(m, m.start).find(q => m.ground[q] === PATH) ?? m.start + 1; this.portal.put(x, R.foot(x, z, .3), z, Math.atan2(n % m.w - m.start % m.w, ((n / m.w) | 0) - ((m.start / m.w) | 0))); sh(x, y, z, .55, .6); this.spots.push({ x, y, z, c: '#7a2f2a', s: 1.4 }) }
+    if (m.base >= 0 && baseAsset) { const [x, y, z] = ctr(m.base); this.model(baseAsset).body.put(x, R.foot(x, z, .5), z, Math.PI / 4, 1.45); sh(x, y, z, .95, 1); this.spots.push({ x, y, z, c: '#ffb347', s: 1.6 }) }
+    if (m.spawn >= 0 && m.ground[m.spawn] === PATH) { const [x, y, z] = ctr(m.spawn); this.medal.put(x, y + .03, z, Math.PI / 4, 2.7) }
+    if (m.spawn >= 0 && this.showSpawn) this.spawn.put(...ctr(m.spawn))
+    extra?.draw()
+    for (const e of this.models.values()) { e.body.end(); e.head?.end() }
+    this.shadows.end(); this.portal.end(); this.spawn.end(); this.medal.end()
+  }
+  /** Xarita atrofidagi tabiat: tumanga qarab ketgan o‘rmon va toshlar, tik joylarda xarsanglar. O‘yinga ta’sir qilmaydi. */
+  private wild(m: GameMap, assets: Map<string, AssetDef>, sh: (x: number, y: number, z: number, r: number, h?: number) => void) {
+    const R = this.relief, nat = [...new Set(m.items)].map(i => i && assets.get(i)).filter((d): d is AssetDef => !!d && (d.kind === 'tree' || d.kind === 'rock')), all = starterAssets(), main = R.g[0], trees = nat.filter(d => d.kind === 'tree'), rocks = nat.filter(d => d.kind === 'rock')
+    if (!trees.length) trees.push(all.find(a => a.id === (main === 3 ? 'palm' : main === 0 ? 'oak' : 'pine'))!); if (!rocks.length) rocks.push(all.find(a => a.id === 'rock')!)
+    const put = (d: AssetDef, x: number, z: number, s: number, seed: number, sink = .02) => { const y = R.at(x, z); this.model(d).body.put(x, y - sink, z, hash(seed) * 6.28, s); sh(x, y, z, d.kind === 'tree' ? .5 * s : .3 * s, d.kind === 'tree' ? 1 : .3) }
+    const reach = Math.min(R.E - 2, this.hi ? 9 : 7)
+    for (let z = -reach; z < m.h + reach; z++) for (let x = -reach; x < m.w + reach; x++) {
+      const d = Math.max(-x, -z, x - m.w + 1, z - m.h + 1); if (d < 1) continue
+      const s = x * 31.7 + z * 57.1, X = x + .2 + hash(s) * .6, Z = z + .2 + hash(s + 1) * .6, g = R.ground(X, Z), q = hash(s + 2), wood = vnoise(x * .3, z * .3, 41); if (g === WATER || g === PATH || R.soil(X, Z)[WATER] > .2 || R.mix[PATH] > .2) continue
+      const dens = (main === 3 || main === 5 ? .1 : .16 + sat((wood - .4) * 2) * .42) * (d < 2 ? .4 : 1) * (this.hi ? 1 : .62)
+      if (q < dens) put(trees[Math.floor(hash(s + 3) * trees.length)], X, Z, 1.25 + hash(s + 4) * .85, s); else if (q > .94) put(rocks[Math.floor(hash(s + 3) * rocks.length)], X, Z, .8 + hash(s + 4) * 1.2, s, .06)
+    }
+    // Ikki daraja farq — yurib bo‘lmaydigan jar: xarsanglar buni ko‘rsatib turadi
+    for (let z = 0; z < m.h; z++) for (let x = 0; x < m.w; x++) for (const [a, b] of [[1, 0], [0, 1]]) {
+      if (x + a >= m.w || z + b >= m.h) continue; const i = z * m.w + x, j = i + b * m.w + a; if (Math.abs(m.level[i] - m.level[j]) < 2) continue
+      const s = i * 3.7 + a * 91; put(rocks[0], x + .5 + a * .5 + (hash(s) - .5) * .3, z + .5 + b * .5 + (hash(s + 1) - .5) * .3, .62 + hash(s + 2) * .4, s, .05)
+    }
+  }
+  /** Nur xaritaning qaysi katagiga tushganini topadi. */
+  pick(m: GameMap, ray: THREE.Ray): number { return pickPoint(m, ray.origin, ray.direction, this.relief)?.cell ?? -1 }
+  dispose() {
+    this.group.parent?.remove(this.group); for (const id of [...this.chunks.keys()]) this.drop(id); for (const o of this.far) o.geometry.dispose(); if (this.edge) { this.edge.geometry.dispose(); (this.edge.material as THREE.Material).dispose() } for (const q of this.mats) q.dispose(); this.soil.dispose(); for (const b of [this.glow, this.smoke, this.flies]) b.dispose()
+    for (const e of this.models.values()) { e.body.dispose(); e.head?.dispose() }
+    this.models.clear(); this.portal.dispose(); this.medal.dispose(); this.spawn.dispose(); this.shadows.dispose()
+  }
+}

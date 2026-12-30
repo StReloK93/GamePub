@@ -1,0 +1,95 @@
+@import "tailwindcss";
+
+/* Jiddiy, to‘q uslub: deyarli qora fon, yupqa qirrali metall ramka, bronza belgilar, pergament rangli yozuv.
+   Bronza rang faqat asosiy tugma, tanlangan narsa va mukofot uchun. */
+@theme {
+  --font-sans: "Source Sans 3 Variable", system-ui, sans-serif;
+  --font-display: "Gelasio Variable", Georgia, serif;
+  --color-ink: #17110a;
+  --color-edge: #080706;
+  --color-rim: #5a5044;
+  --color-pale: #ddd2bd;
+  --color-soft: #a2967f;
+  --color-panel: #151210;
+  --color-well: #1e1a17;
+  --color-well-2: #2a241f;
+  --color-line: #3d352c;
+  --color-deep: #0e0c0b;
+  --color-table: #1a1715;
+  --color-sun: #d3b272;
+  --color-tile: #5c7484;
+  --color-tile-2: #a5b6bd;
+  --color-anor: #8c211b;
+  --color-who: #9db3bf;
+  --color-what: #cf9a78;
+  --color-end: #d0b476;
+  --panjara: repeating-linear-gradient(45deg, rgb(236 214 170 / .028) 0 1px, transparent 1px 46px), repeating-linear-gradient(-45deg, rgb(236 214 170 / .028) 0 1px, transparent 1px 46px);
+}
+@layer base {
+  html, body, #app { height: 100%; }
+  body { color-scheme: dark; font-variant-numeric: lining-nums; overflow: hidden; background: var(--panjara), var(--color-deep); color: var(--color-pale); font-family: var(--font-sans); -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
+  h1, h2, h3 { font-family: var(--font-display); font-weight: 650; color: #e6dbc4; }
+  button, select { cursor: pointer; }
+  button:disabled { cursor: default; opacity: .42; }
+  :focus-visible { outline: 2px solid #f0e2c0; outline-offset: 2px; }
+  input { user-select: text; -webkit-user-select: text; font-size: 16px; }
+  input::placeholder { color: var(--color-soft); }
+}
+@utility no-bar { scrollbar-width: none; &::-webkit-scrollbar { display: none; } }
+@utility bar { scrollbar-width: thin; scrollbar-color: var(--color-rim) transparent; }
+@utility display { font-family: var(--font-display); font-weight: 650; }
+/* Sahna ustidagi yozuv: pergament rang, yumshoq qora soya */
+@utility outlined { font-family: var(--font-display); font-weight: 650; color: #ece1ca; text-shadow: 0 1px 2px #000, 0 0 6px rgb(0 0 0 / .85), 0 0 16px rgb(0 0 0 / .6); }
+/* Ajratuvchi: ingichka chiziq va o‘rtasida bronza romb */
+@utility strip { height: 12px; margin-top: 7px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='12' viewBox='0 0 220 12'%3E%3Cpath d='M0 6h92M128 6h92' stroke='%238d7f69'/%3E%3Cpath d='M110 1l5 5-5 5-5-5z' fill='%23c4a870'/%3E%3Cpath d='M97 3.500l2.500 2.500-2.500 2.500L94.500 6zM123 3.500l2.500 2.500-2.500 2.500-2.500-2.500z' fill='%238d7f69'/%3E%3C/svg%3E") 50% 50% no-repeat; }
+@utility panel { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 22 22'%3E%3Cg transform='rotate%280 11 11%29' fill='none'%3E%3Cpath d='M4 20V9L9 4h11' stroke='%238d7f69'/%3E%3Cpath d='M4 4l4.500 0-4.500 4.500z' fill='%23b39a6c'/%3E%3C/g%3E%3C/svg%3E") 2px 2px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 22 22'%3E%3Cg transform='rotate%2890 11 11%29' fill='none'%3E%3Cpath d='M4 20V9L9 4h11' stroke='%238d7f69'/%3E%3Cpath d='M4 4l4.500 0-4.500 4.500z' fill='%23b39a6c'/%3E%3C/g%3E%3C/svg%3E") calc(100% - 2px) 2px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 22 22'%3E%3Cg transform='rotate%28180 11 11%29' fill='none'%3E%3Cpath d='M4 20V9L9 4h11' stroke='%238d7f69'/%3E%3Cpath d='M4 4l4.500 0-4.500 4.500z' fill='%23b39a6c'/%3E%3C/g%3E%3C/svg%3E") calc(100% - 2px) calc(100% - 2px) no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 22 22'%3E%3Cg transform='rotate%28270 11 11%29' fill='none'%3E%3Cpath d='M4 20V9L9 4h11' stroke='%238d7f69'/%3E%3Cpath d='M4 4l4.500 0-4.500 4.500z' fill='%23b39a6c'/%3E%3C/g%3E%3C/svg%3E") 2px calc(100% - 2px) no-repeat, var(--panjara), linear-gradient(#1d1916, #100e0c); border: 1px solid #736756; border-radius: 3px; box-shadow: inset 0 0 0 1px #0a0908, inset 0 0 0 2px #2e2822, 0 0 0 1px #050404, 0 14px 40px rgb(0 0 0 / .6); }
+/* Yon va pastki katta panellar: faqat sahnaga qaragan qirrasi chiziladi */
+@utility board { background: var(--panjara), linear-gradient(#1a1613, #0f0d0b); }
+@utility slot { background: radial-gradient(120% 100% at 50% 0, #2a2420, #151210 75%); border: 1px solid #574d41; border-radius: 3px; box-shadow: inset 0 0 0 1px #0a0908, inset 0 1px 0 1px #3a322a; color: var(--color-pale); transition: background .12s, border-color .12s; }
+@utility slot-on { background: radial-gradient(120% 100% at 50% 0, #57452b, #2a2016 80%); border: 1px solid #d3b272; border-radius: 3px; box-shadow: inset 0 0 0 1px #0a0908, inset 0 0 0 2px #7c643c, 0 0 14px rgb(211 178 114 / .22); color: #f4e7c8; }
+@utility field { background: #0c0a09; border: 1px solid #574d41; border-radius: 3px; box-shadow: inset 0 2px 6px #000; color: #ece1ca; }
+/* Tugma: qirrali metall plita */
+.tabular-nums { font-variant-numeric: lining-nums tabular-nums; }
+.gbtn { --a: #342d27; --b: #1a1613; --r: #7a6d5b; font-family: var(--font-display); font-weight: 600; color: #e2d7c0; background: linear-gradient(var(--a), var(--b)); border: 1px solid var(--r); border-radius: 3px; box-shadow: inset 0 0 0 1px #0a0908, inset 0 1px 0 1px rgb(255 240 210 / .13), 0 2px 5px rgb(0 0 0 / .5); text-shadow: 0 1px 1px rgb(0 0 0 / .7); transition: filter .12s, border-color .12s, transform .06s; }
+.gbtn:hover:not(:disabled) { filter: brightness(1.22); }
+.gbtn:active:not(:disabled) { transform: translateY(1px); filter: brightness(.88); }
+.gbtn-play { --a: #d0ae6e; --b: #87683a; --r: #ecd6a2; color: #17100a; font-weight: 700; text-shadow: 0 1px 0 rgb(255 240 205 / .35); box-shadow: inset 0 0 0 1px #4a3719, inset 0 1px 0 1px rgb(255 246 220 / .5), 0 2px 8px rgb(0 0 0 / .6); }
+.gbtn-on { --a: #59472c; --b: #2b2116; --r: #d3b272; color: #f4e7c8; }
+.gbtn-main { --a: #453a2c; --b: #231c15; --r: #b0935c; color: #eedfbd; }
+.gbtn-danger { --a: #6d1f1a; --b: #35100d; --r: #a8574b; color: #f3d9cf; }
+.gbtn-dark { --a: #231e1a; --b: #131110; --r: #51483d; }
+.gbtn-ghost { font-family: var(--font-display); font-weight: 600; color: var(--color-pale); border-radius: 3px; }
+.gbtn-ghost:hover:not(:disabled) { background: rgb(236 214 170 / .1); }
+/* Dumaloq portret yoki mahorat ramkasi: metall halqa, pastida romb */
+.medal { position: relative; border-radius: 50%; padding: 4px; background: conic-gradient(from 210deg, #6d6253, #d9cdb4 60deg, #7d705d 120deg, #3f372e 200deg, #a89a80 280deg, #6d6253); box-shadow: 0 0 0 1px #050404, inset 0 0 0 1px #0a0908, 0 4px 14px rgb(0 0 0 / .65); }
+.medal > .ich { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; background: radial-gradient(#3b322c, #120f0d 78%); box-shadow: inset 0 0 0 1.5px #0a0908, inset 0 0 14px #000; }
+.medal::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 9px; height: 9px; background: linear-gradient(135deg, #f0e2c0, #8a7349); box-shadow: 0 0 0 1px #050404; transform: translateX(-50%) rotate(45deg); }
+.medal-past::after { display: none; }
+/* Jon va kuch chizig‘i: uchi qiya kesilgan metall ramka */
+.jon { --q: 10px; position: relative; padding: 1.5px 3px 1.5px 0; background: linear-gradient(#cbbd9f, #6b5f4e 45%, #3c342b); clip-path: polygon(0 0, 100% 0, calc(100% - var(--q)) 100%, 0 100%); }
+.jon > .ich { position: relative; height: 100%; overflow: hidden; background: linear-gradient(#0a0807, #1b1613); clip-path: polygon(0 0, 100% 0, calc(100% - var(--q)) 100%, 0 100%); }
+.jon i { position: absolute; inset-block: 0; left: 0; }
+.qon { background: linear-gradient(#b8382c, #7a1b16 48%, #4c0e0c); } .pulat { background: linear-gradient(#93a8b4, #566b79 48%, #303f49); } .bronza { background: linear-gradient(#e2c687, #a07c44 50%, #6b5029); }
+/* Boshliq ramkasi: ikki yonida nayza */
+.taxt { position: relative; padding: 2px; background: linear-gradient(#cbbd9f, #5c5143); box-shadow: 0 0 0 1px #050404, 0 4px 16px rgb(0 0 0 / .7); }
+.taxt::before, .taxt::after { content: ""; position: absolute; top: 50%; width: 11px; height: 11px; background: linear-gradient(135deg, #d9cdb4, #6b5f4e); box-shadow: 0 0 0 1px #050404; transform: translateY(-50%) rotate(45deg); }
+.taxt::before { left: -6px; } .taxt::after { right: -6px; }
+.taxt > .ich { position: relative; z-index: 1; height: 100%; overflow: hidden; background: #0c0a09; }
+input[type=range] { appearance: none; height: 34px; background: transparent; width: 100%; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 8px; border: 1px solid #6b5f4e; background: linear-gradient(to right, #a98a52 var(--at, 50%), #0c0a09 var(--at, 50%)); }
+input[type=range]::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; margin-top: -7px; background: linear-gradient(135deg, #f0e2c0, #8a7349); border: 1px solid #050404; transform: rotate(45deg) scale(.86); }
+input[type=range]::-moz-range-track { height: 6px; border: 1px solid #6b5f4e; background: linear-gradient(to right, #a98a52 var(--at, 50%), #0c0a09 var(--at, 50%)); }
+input[type=range]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 0; background: linear-gradient(135deg, #f0e2c0, #8a7349); border: 1px solid #050404; transform: rotate(45deg); }
+.pop-enter-active { transition: transform .16s ease-out, opacity .16s; }
+.pop-enter-from, .pop-leave-to { opacity: 0; transform: translateY(8px); }
+
+/* O‘yin ichidagi harakatlar: vazmin, sakramaydi */
+@keyframes zarb { 0% { opacity: 0; transform: scale(1.06); } 14% { opacity: 1; transform: none; } 78% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes tus { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes turt { 0% { filter: brightness(1.9); } 100% { filter: none; } }
+@keyframes qalt { 0%, 100% { transform: none; } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+.zarb { animation: zarb 2s both; } .tus { animation: tus .26s ease-out both; } .turt { animation: turt .3s ease-out; } .qalt { animation: qalt .16s 2; }
+@media (prefers-reduced-motion: reduce) { .pop-enter-active, .gbtn { transition: none; } .zarb, .tus, .turt, .qalt { animation-duration: .01s; } .zarb { animation: none; } }
+
+/* 3D sahna ortidagi osmon. --tun: 0 kunduz, 1 tun */
+.sahna { background: radial-gradient(75% 60% at 50% 42%, color-mix(in oklab, #8d8576, #252c40 calc(var(--tun, 0) * 100%)), transparent 75%), linear-gradient(color-mix(in oklab, #4a4a4d, #0b0d15 calc(var(--tun, 0) * 100%)), color-mix(in oklab, #2b2724, #0a0b10 calc(var(--tun, 0) * 100%))); }

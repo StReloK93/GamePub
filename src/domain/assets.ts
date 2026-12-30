@@ -1,0 +1,66 @@
+import type { AssetDef, AssetKind, Attack } from './types'
+import { muteAll, pick, uid, type Rng } from './util'
+
+interface KindInfo { name: string; forms: string[]; a: string; b: string; c: string; colors: [string, string, string] }
+export const KINDS: Record<AssetKind, KindInfo> = {
+  tower: { name: 'Minora', forms: ['Dumaloq', 'Kvadrat', 'Yog‘och', 'Koshinli'], a: 'Balandligi', b: 'Kengligi', c: 'Bezagi', colors: ['Devor', 'Tom', 'Qurol'] },
+  castle: { name: 'Qal’a', forms: ['Qasr', 'Chodir', 'Registon'], a: 'Balandligi', b: 'Kengligi', c: 'Bayrog‘i', colors: ['Devor', 'Tom', 'Bayroq'] },
+  house: { name: 'Uy', forms: ['Uycha', 'Tegirmon', 'Hovli', 'Bozor'], a: 'Balandligi', b: 'Kengligi', c: 'Tomi', colors: ['Devor', 'Tom', 'Eshik'] },
+  tree: { name: 'Daraxt', forms: ['Archa', 'Bargli', 'Palma'], a: 'Balandligi', b: 'Qalinligi', c: 'Egilishi', colors: ['Barg', 'Och barg', 'Tana'] },
+  rock: { name: 'Tosh', forms: ['Tosh', 'Ustun'], a: 'Balandligi', b: 'Kengligi', c: 'Bo‘laklari', colors: ['Tosh', 'Usti', 'Mox'] },
+  crystal: { name: 'Kristall', forms: ['To‘da', 'Yakka'], a: 'Balandligi', b: 'Qalinligi', c: 'Tarqoqligi', colors: ['Kristall', 'Uchi', 'Asos'] },
+  chest: { name: 'Xazina', forms: ['Sandiq', 'Tangalar'], a: 'Balandligi', b: 'Kengligi', c: 'Ochiqligi', colors: ['Yog‘och', 'Temir', 'Oltin'] },
+  lamp: { name: 'Chiroq', forms: ['Fonar', 'Gulxan'], a: 'Balandligi', b: 'Qalinligi', c: 'Yorug‘i', colors: ['Ustun', 'Quti', 'Nur'] },
+  bush: { name: 'Buta', forms: ['Mevali', 'Gulli'], a: 'Balandligi', b: 'Kengligi', c: 'Mevasi', colors: ['Barg', 'Och barg', 'Meva'] },
+  fence: { name: 'Devor', forms: ['Taxta', 'Tosh', 'Shox'], a: 'Balandligi', b: 'Qalinligi', c: 'Bezagi', colors: ['Devor', 'Tepasi', 'Bezak'] },
+  box: { name: 'Quti', forms: ['Quti', 'Bochka', 'Qovoq'], a: 'Balandligi', b: 'Kengligi', c: 'Soni', colors: ['Asosi', 'Chizig‘i', 'Bezak'] },
+  ruin: { name: 'Xaroba', forms: ['Ustunlar', 'Haykal'], a: 'Balandligi', b: 'Kengligi', c: 'Siniqligi', colors: ['Tosh', 'Usti', 'Mox'] },
+}
+export const ATTACKS: { id: Attack; name: string; hint: string }[] = [
+  { id: 'arrow', name: 'O‘q', hint: 'Tez otadi, bitta dushmanga' },
+  { id: 'cannon', name: 'To‘p', hint: 'Sekin, lekin atrofdagilarga ham tegadi' },
+  { id: 'ice', name: 'Muz', hint: 'Dushmanni sekinlashtiradi' },
+  { id: 'bolt', name: 'Chaqmoq', hint: 'Uchta dushmanga birdan sakraydi' },
+]
+const S = (a: number, b: number, c: number) => ({ a, b, c })
+export const starterAssets = (): AssetDef[] => [
+  { id: 't-arrow', name: 'Kamon minorasi', kind: 'tower', form: 2, shape: S(.5, .4, .5), colors: { main: '#a9744a', second: '#d8402f', accent: '#e8b93c' }, tower: { attack: 'arrow', damage: 9, range: 3.2, rate: 1.6, price: 50 } },
+  { id: 't-cannon', name: 'To‘p minorasi', kind: 'tower', form: 1, shape: S(.35, .7, .5), colors: { main: '#a7aeb5', second: '#f07f2a', accent: '#38424d' }, tower: { attack: 'cannon', damage: 20, range: 2.8, rate: .6, price: 90 } },
+  { id: 't-ice', name: 'Muz minorasi', kind: 'tower', form: 3, shape: S(.6, .35, .6), colors: { main: '#e6d5b0', second: '#1fa3a8', accent: '#7fd6e8' }, tower: { attack: 'ice', damage: 5, range: 3, rate: 1.1, price: 70 } },
+  { id: 't-bolt', name: 'Chaqmoq minorasi', kind: 'tower', form: 3, shape: S(.9, .3, .8), colors: { main: '#d9c3a0', second: '#2b4bb0', accent: '#ffe066' }, tower: { attack: 'bolt', damage: 13, range: 3.4, rate: .8, price: 130 } },
+  { id: 'registon', name: 'Registon', kind: 'castle', form: 2, shape: S(.6, .6, .2), colors: { main: '#e6d0a2', second: '#1fb0ae', accent: '#2450a8' } },
+  { id: 'hovli', name: 'Hovli uy', kind: 'house', form: 2, shape: S(.5, .7, .5), colors: { main: '#ead7ae', second: '#1fb0ae', accent: '#2450a8' } },
+  { id: 'bozor', name: 'Bozor rastasi', kind: 'house', form: 3, shape: S(.5, .7, .5), colors: { main: '#a9744a', second: '#d8402f', accent: '#2450a8' } },
+  { id: 'castle', name: 'Qal’a', kind: 'castle', form: 0, shape: S(.5, .5, .6), colors: { main: '#d8cdb8', second: '#2f6fd0', accent: '#f7c331' } },
+  { id: 'camp', name: 'Chodir', kind: 'castle', form: 1, shape: S(.5, .5, .6), colors: { main: '#f3ead4', second: '#d8402f', accent: '#f7c331' } },
+  { id: 'house', name: 'Uycha', kind: 'house', form: 0, shape: S(.4, .6, .5), colors: { main: '#f0dfc0', second: '#c8553a', accent: '#6d4a2c' } },
+  { id: 'mill', name: 'Tegirmon', kind: 'house', form: 1, shape: S(.7, .5, .5), colors: { main: '#f3f1ea', second: '#8a5a3a', accent: '#d8402f' } },
+  { id: 'pine', name: 'Archa', kind: 'tree', form: 0, shape: S(.6, .5, .2), colors: { main: '#2f7d4a', second: '#57a857', accent: '#7a4e30' } },
+  { id: 'oak', name: 'Bargli daraxt', kind: 'tree', form: 1, shape: S(.5, .6, .3), colors: { main: '#5fa53a', second: '#8cc84b', accent: '#7a4e30' } },
+  { id: 'palm', name: 'Palma', kind: 'tree', form: 2, shape: S(.7, .5, .6), colors: { main: '#3f9a4a', second: '#7fc255', accent: '#b08555' } },
+  { id: 'rock', name: 'Tosh', kind: 'rock', form: 0, shape: S(.4, .6, .5), colors: { main: '#8f98a0', second: '#b4bcc2', accent: '#7fae52' } },
+  { id: 'crystal', name: 'Kristall', kind: 'crystal', form: 0, shape: S(.5, .5, .5), colors: { main: '#c94a8c', second: '#ffb3da', accent: '#6f6a78' } },
+  { id: 'chest', name: 'Sandiq', kind: 'chest', form: 0, shape: S(.5, .5, .7), colors: { main: '#a2592a', second: '#6b7681', accent: '#f7c331' } },
+  { id: 'lamp', name: 'Fonar', kind: 'lamp', form: 0, shape: S(.6, .4, .7), colors: { main: '#38424d', second: '#38424d', accent: '#ffd76a' } },
+  { id: 'berry', name: 'Mevali buta', kind: 'bush', form: 0, shape: S(.5, .6, .7), colors: { main: '#3f8f3f', second: '#6fb84a', accent: '#e4374a' } },
+  { id: 'fence', name: 'Taxta devor', kind: 'fence', form: 0, shape: S(.5, .5, .5), colors: { main: '#a9744a', second: '#7a4e30', accent: '#f7c331' } },
+  { id: 'box', name: 'Quti', kind: 'box', form: 0, shape: S(.5, .5, .6), colors: { main: '#b98350', second: '#7a4e30', accent: '#e8b93c' } },
+  { id: 'pumpkin', name: 'Qovoq', kind: 'box', form: 2, shape: S(.4, .6, .5), colors: { main: '#f07f2a', second: '#c8551a', accent: '#3f8f3f' } },
+  { id: 'ruin', name: 'Xaroba', kind: 'ruin', form: 0, shape: S(.6, .5, .5), colors: { main: '#c9c3b4', second: '#e2ddd0', accent: '#7fae52' } },
+  { id: 'fire', name: 'Gulxan', kind: 'lamp', form: 1, shape: S(.4, .5, .7), colors: { main: '#7a4e30', second: '#8f98a0', accent: '#ffd76a' } },
+].map(x => ({ ...x, colors: muteAll(x.colors) } as AssetDef))
+export const newAsset = (kind: AssetKind): AssetDef => {
+  const s = starterAssets().find(x => x.kind === kind)!
+  return { ...s, id: uid(), name: KINDS[kind].name }
+}
+export function randomAsset(r: Rng, d: AssetDef): AssetDef {
+  const v = () => Math.round(r() * 100) / 100
+  const stone = ['#d8cdb8', '#a7aeb5', '#cfe2ee', '#7c6f9c', '#c79b72', '#8c6f63'], roof = ['#d8402f', '#2f6fd0', '#1f8f8a', '#f07f2a', '#6b4bc0', '#5d3b52', '#5fae3f']
+  const acc = ['#f7c331', '#7fd6e8', '#ff8a5c', '#9ad06a', '#ffb3da', '#38424d']
+  const leaf = [['#2f7d4a', '#57a857'], ['#5fa53a', '#8cc84b'], ['#c8662a', '#f0a03c'], ['#c94a8c', '#f3a3c8'], ['#1f7f78', '#58b8a0'], ['#8fb7c6', '#eef6f8']]
+  const col = d.kind === 'tree' || d.kind === 'bush' ? (l => ({ main: l[0], second: l[1], accent: pick(r, ['#7a4e30', '#b08555', '#5b4a44', '#e6ded2']) }))(pick(r, leaf))
+    : d.kind === 'rock' ? { main: pick(r, ['#8f98a0', '#b08a66', '#6f6a78', '#c9b28a']), second: pick(r, ['#b4bcc2', '#d9c29a', '#dfe8ec']), accent: pick(r, ['#7fae52', '#3f9a4a', '#d9c29a']) }
+      : d.kind === 'crystal' ? { main: pick(r, ['#c94a8c', '#2f6fd0', '#1f8f8a', '#6b4bc0', '#5fae3f']), second: pick(r, ['#ffb3da', '#bfe8ff', '#d9ffd0', '#fff2b8']), accent: '#6f6a78' }
+        : { main: pick(r, stone), second: pick(r, roof), accent: pick(r, acc) }
+  return { ...d, form: Math.floor(r() * KINDS[d.kind].forms.length), shape: S(v(), v(), v()), colors: muteAll(col) }
+}
