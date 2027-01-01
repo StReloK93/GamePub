@@ -52,16 +52,18 @@ export function flushThumbs() {
   for (const [k, fn] of queue) { queue.delete(k); fn(); if (performance.now() - t > 9) break }
   if (small) stage.resize()
 }
+/** Boshi oldinga egilgan yoki katta gavdalilarda yuz qayerda: tepadan pastga, oldinga, kadr kengligi */
+const FACE: Record<string, [number, number, number]> = { orc: [.3, .2, .62], trol: [.44, .3, .8], buqa: [.28, .22, .8], bori: [.26, .32, .66], robot: [.18, .05, .6], gladiator: [.28, 0, .58], ronin: [.2, 0, .5], 'mitti-shoh': [.2, .05, .52] }
 /** face va big: qahramon tanlashdagi tiniq yuz va bo‘y-basti (anime uslubisiz) */
 export type CharView = 'full' | 'head' | 'body' | 'face' | 'big'
 export function characterThumb(d: CharacterDef, view: CharView = 'full') {
   const clear = view === 'face' || view === 'big', key = 'c' + (clear ? '' : ST.anime) + view + JSON.stringify([d.model, d.race, d.hair, d.beard, d.hat, d.outfit, d.weapon, d.offhand, d.back, d.body, d.colors])
-  const copy: CharacterDef = JSON.parse(JSON.stringify(d))
+  const copy: CharacterDef = JSON.parse(JSON.stringify(d)); if (view === 'face') copy.weapon = copy.offhand = 'none'
   return request(key, () => {
     const raw = toRaw(ST), was = raw.anime; if (clear) raw.anime = false
     const c = new CrowdBatch(scene, copy, view !== 'full' && !copy.model, 1), H = characterHeight(copy) + (copy.model ? 0 : view === 'head' ? 0 : copy.race === 'rabbit' ? .34 : copy.hat === 'wizard' ? .16 : 0)
     c.begin(); c.add(0, 0, 0, 0, 1, 'idle', 0); c.end()
-    if (view === 'face') shot(key, 128, 128, new THREE.Vector3(0, H - .16 * copy.body.head, 0), .44 * copy.body.head, .34, .08, false, 2.5); else if (view === 'big') shot(key, 400, 480, new THREE.Vector3(0, H * .5, 0), H * 1.16, .36, .1, false, 2.6)
+    const F = FACE[d.model === 'ork' ? 'orc' : d.model ?? ''] ?? [.16, 0, .44]; if (view === 'face') shot(key, 128, 128, new THREE.Vector3(0, H - F[0] * copy.body.head, F[1]), F[2] * copy.body.head, .34, .08, false, 2.5); else if (view === 'big') shot(key, 400, 480, new THREE.Vector3(0, H * .5, 0), H * 1.16, .36, .1, false, 2.6)
     else if (view === 'head') shot(key, 160, 160, new THREE.Vector3(0, H - .19 * copy.body.head, 0), .56 * copy.body.head, .42, .12)
     else shot(key, 160, 160, new THREE.Vector3(0, H * .5, 0), H * 1.24, .42, .16)
     raw.anime = was; c.dispose()

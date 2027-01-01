@@ -97,8 +97,10 @@ function heldGeo(m: Model, mat: THREE.Matrix4, bone: number) {
   const b = new Float32Array(n.length); for (let i = 0; i < b.length; i += 3) b[i] = b[i + 1] = bone; g.setAttribute('aBone', new THREE.BufferAttribute(b, 3)); return g
 }
 const pose = (x: number, y: number, z: number, rx: number, ry: number, rz: number, s: number) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(s, s, s))
+/** O‘z qurolini ushlab turgan modellar: ustiga yana bitta qurol qo‘yilmaydi. */
+const OWN_ARMS = new Set(['mitti-shoh', 'trol', 'buqa', 'jin-ovchi'])
 function held(d: CharacterDef, m: Metrics, hi: boolean) {
-  const s = .55 + .45 * d.body.height * charModel(d)!.h / 1.78, o: { geo: THREE.BufferGeometry; m: Model }[] = [], w = model(WEAPON_MODEL[d.weapon], hi), h = model(OFFHAND_MODEL[d.offhand], hi)
+  const s = .55 + .45 * d.body.height * charModel(d)!.h / 1.78, o: { geo: THREE.BufferGeometry; m: Model }[] = [], w = OWN_ARMS.has(d.model!) ? undefined : model(WEAPON_MODEL[d.weapon], hi), h = model(OFFHAND_MODEL[d.offhand], hi)
   if (w) o.push({ m: w, geo: heldGeo(w, pose(-m.armX, m.hand, .02, Math.PI / 2, 0, 0, s), B.weapon) })
   if (h) o.push({ m: h, geo: heldGeo(h, d.offhand === 'shield' ? pose(m.armX + .1, m.hand + .1, .03, 0, Math.PI / 2, 0, s) : pose(m.armX, m.hand, .02, .9, 0, 0, s), B.foreL) }); return o
 }

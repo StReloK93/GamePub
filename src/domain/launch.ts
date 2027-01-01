@@ -1,5 +1,6 @@
 import { block, find } from './blocks'
 import type { Block, BlockType, BlockValue, CharacterDef, Game } from './types'
+import { isHero } from './kit'
 import { clone } from './util'
 
 /** O‘yin boshlanishidan oldingi tanlov: qanday o‘ynaladi, qanchalik qiyin, kim bilan. */
@@ -24,7 +25,7 @@ export function firstMode(g: Game): ModeId { return defends(g) ? find(g, 'towers
 /** Qahramon kerakmi va kimlar tanlanadi: to‘lqinlarda kelmaydigan personajlar. */
 export const needsHero = (g: Game, m: ModeId) => m !== 'towers' && (m !== 'one' || !!find(g, 'hero'))
 export function heroesOf(g: Game): CharacterDef[] {
-  const foes = new Set(g.blocks.flatMap(b => b.type === 'waves' ? b.p.chars as string[] : b.type === 'boss' ? [b.p.char as string] : b.type === 'team' ? b.p.red as string[] : b.type === 'lanes' ? ['bfoot', 'rfoot', 'rbow', 'boss', 'wild'].flatMap(k => b.p[k] as string[]) : [])), mine = find(g, 'hero')?.p.char, L = g.characters.filter(c => !foes.has(c.id) || c.id === mine)
+  const foes = new Set(g.blocks.flatMap(b => b.type === 'waves' ? b.p.chars as string[] : b.type === 'boss' ? [b.p.char as string] : b.type === 'team' ? b.p.red as string[] : b.type === 'lanes' ? ['bfoot', 'rfoot', 'rbow', 'boss', 'wild'].flatMap(k => b.p[k] as string[]) : [])), mine = find(g, 'hero')?.p.char, lanes = !!find(g, 'lanes'), L = g.characters.filter(c => c.id === mine || !foes.has(c.id) || (lanes && isHero(c)))
   return L.sort((a, b) => +(b.id === mine) - +(a.id === mine))
 }
 /** Jamoaga jamoa o‘ynaladigan blok: 1×1, 3×3, 5×5 shunga yoziladi. */

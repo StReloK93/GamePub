@@ -10,8 +10,11 @@ import { ACTS, PROPS, type PropId, advise, BAG, canBuy, ELITES, fullPrice, itemM
 import { traitOf, type TraitId } from './traits'
 import { rng, type Rng } from './util'
 
-import { attrs, canLearn, kitOf, newHero, passives, skillCd, skillPower, TEMPOS, TOP, xpNeed, type Hero, type RuneId } from './kit'
+import { ownItems } from './shops'
+import { attrs, canLearn, kitOf, newHero, TEMPOS, TOP, xpNeed, type Hero, type RuneId } from './kit'
 import { girth, Lanes, type Fort } from './lanes'
+import { Magic } from './spellcast'
+import type { Bad, El, Good } from './spells'
 export type Act = 'idle' | 'walk' | 'run' | 'attack' | 'shoot' | 'cast' | 'die' | 'cheer' | 'work' | 'sneak'
 /** Kim boshqaradi: o‘yinchi, bazaga yuruvchi, dushman izlovchi, qidiruvchi yoki yashirinuvchi. */
 export type Ai = 'player' | 'base' | 'hunt' | 'seek' | 'hide' | /** Uch yo‘l jangi: qo‘shin, bot qahramon, o‘rmon maxluqi, minora */ 'lane' | 'champ' | 'wild' | 'fort'
@@ -24,7 +27,7 @@ export interface Unit {
   kx: number; kz: number; boss: boolean; dash: number; dx: number; dz: number; /** Zarbadan keyingi qisqa himoya */ safe: number
   /** Qotib turish vaqti, qafasdan chiqarilishi (0..1) */ hold: number; free: number; elite: EliteId | ''; /** Yonayotgan bo‘lsa: soniyasiga zarar, qolgan vaqti, kim yoqqan */ burn: number; burnT: number; burnBy: Unit | null
   /** Uch yo‘l jangi (lanes.ts): yo‘li, navbatdagi burilishi, nishoni, bot holati */ lane: number; way: number; prey: Unit | null; flee: boolean; skill: number; age: number; line: boolean; fort?: Fort
-  /** Tug‘ma hususiyati va uning hisoblari: necha zarba oldi, oxirgi nishoni, unga ketma-ket zarbalari, oxirgi urgan vaqti */ trait: TraitId; hits: number; foe: number; row: number; last: number; risen: boolean; /** Mahoratdan qolgan vaqtinchalik kuchlar (soniya) */ buff: Record<'guard' | 'rally' | 'rage' | /** ko‘rinmaslik, ikki karra zarba, tez yurish, tiklanish */ 'hide' | 'dbl' | 'fast' | 'mend' | /** shifo va mana shishasi, to‘liq himoya */ 'drink' | 'brew' | 'pure' | 'cloak' | 'mirror' | 'lust' | 'shock', number>; /** Eritma vaqti va mahorat e’lon qilingan payt */ thin: number; told: number; /** Qotib qolish va mahorat taqiqi (soniya) */ stun: number; mute: number; /** Chaqirilgan yordamchining qolgan umri, 0 – cheksiz */ life: number; /** Uch yo‘l jangida qahramon: mahoratlar, mana, daraja (kit.ts) */ kit?: Hero; /** Qo‘shin turi: 0 piyoda, 1 kamonchi, 2 arava; maxluq uyasining darajasi */ kind: number; /** Kazarma qulaganidan kuchaygan: 1 yoki 2 */ super: number
+  /** Tug‘ma hususiyati va uning hisoblari: necha zarba oldi, oxirgi nishoni, unga ketma-ket zarbalari, oxirgi urgan vaqti */ trait: TraitId; hits: number; foe: number; row: number; last: number; risen: boolean; /** Mahoratdan qolgan vaqtinchalik kuchlar (soniya) */ buff: Record<'guard' | 'rally' | 'rage' | /** ko‘rinmaslik, ikki karra zarba, tez yurish, tiklanish */ 'hide' | 'dbl' | 'fast' | 'mend' | /** shifo va mana shishasi, to‘liq himoya */ 'drink' | 'brew' | 'pure' | 'cloak' | 'mirror' | 'lust' | 'shock' | Good | Bad, number>; /** Zarar yutadigan qalqon qoldig‘i, atrofdagi sheriklar ta’siri [zirh, jon, sekinlik, sehrdan himoya], qo‘rqitgan yoki o‘ziga jalb qilgan qahramon */ shell: number; au: number[]; hexBy: Unit | null; /** Eritma vaqti va mahorat e’lon qilingan payt */ thin: number; told: number; /** Qotib qolish va mahorat taqiqi (soniya) */ stun: number; mute: number; /** Chaqirilgan yordamchining qolgan umri, 0 – cheksiz */ life: number; /** Uch yo‘l jangida qahramon: mahoratlar, mana, daraja (kit.ts) */ kit?: Hero; /** Qo‘shin turi: 0 piyoda, 1 kamonchi, 2 arava; maxluq uyasining darajasi */ kind: number; /** Kazarma qulaganidan kuchaygan: 1 yoki 2 */ super: number
 }
 export type Res = 'wood' | 'stone' | 'food'
 export interface Player { name: string; side: 0 | 1; unit: Unit | null; input: { x: number; z: number }; bag: Record<Res, number>; food: number; level: number; revive: number; /** Zarbalar sanog‘i va Shiddat to‘plami */ blows: number; rush: number; rushT: number; /** Qahramonini tanlab bo‘lgan */ picked: boolean; gone: boolean
@@ -32,7 +35,7 @@ export interface Player { name: string; side: 0 | 1; unit: Unit | null; input: {
   xp: number; rank: number; powers: Partial<Record<PowerId, number>>; offer: PowerId[]; offerT: number
   combo: number; comboT: number; best: number; chain: number; chainT: number; dashCd: number; spinCd: number; orbit: number; /** Hiylalarining qolgan vaqti */ eff: Partial<Record<TrickId, number>>
   /** Do‘kon: o‘z hamyoni (minorasiz o‘yinda), buyumlari, ularning yig‘indisi, shishalari va oxirgi topgan narsasi */
-  purse: number; items: string[]; st: Partial<Record<IStat, number>>; potions: number; got: string; gotN: number; quest: Quest | null; questT: number; questN: number; auraT: number; /** Uyga qaytish: qolgan soniya va qayta tayyor bo‘lishi */ recall: number; homeCd: number; /** Qayerga ko‘chadi (bino katagi), −1 – uyga */ toFort: number; /** Aniq nishon (jonzot raqami), −1 – yo‘q; hitT: "Zarba" tugmasi bosilgandan qolgan vaqt; auto: to‘xtab turganda o‘zi uradi */ want: number; hitT: number; auto: boolean; buyCd: number; /** Uch yo‘l do‘koni: sarflanadiganlar soni, bosiladigan buyumlarning tayyor bo‘lishi, yo‘ldagi xaridlar */ stock: Record<UseId, number>; useCd: Record<string, number>; pures: number; mail: Mail[] }
+  purse: number; items: string[]; st: Partial<Record<IStat, number>>; potions: number; got: string; gotN: number; quest: Quest | null; questT: number; questN: number; auraT: number; /** Uyga qaytish: qolgan soniya va qayta tayyor bo‘lishi */ recall: number; homeCd: number; /** Qayerga ko‘chadi (bino katagi), −1 – uyga */ toFort: number; /** Aniq nishon (jonzot raqami), −1 – yo‘q; hitT: "Zarba" tugmasi bosilgandan qolgan vaqt; auto: to‘xtab turganda o‘zi uradi */ want: number; hitT: number; auto: boolean; buyCd: number; /** Uch yo‘l do‘koni: sarflanadiganlar soni, bosiladigan buyumlarning tayyor bo‘lishi, yo‘ldagi xaridlar */ stock: Record<UseId, number>; useCd: Record<string, number>; pures: number; /** Mahoratdan keyingi kuchli zarba tayyor (Sehrli tig‘) */ edge?: boolean; mail: Mail[] }
 /** Yetkazuvchidagi xarid. need: yetib kelganda sumkadan qo‘shilib ketadigan qismlar */
 export interface Mail { id: string; need: string[]; t: number; all: number }
 export interface Drop { kind: 'xp' | 'heart' | 'box' | 'rune'; rune?: RuneId; /** Sandiq ichidagi buyum bosqichi */ tier?: number; x: number; y: number; z: number; vx: number; vz: number; t: number }
@@ -40,13 +43,13 @@ export interface Drop { kind: 'xp' | 'heart' | 'box' | 'rune'; rune?: RuneId; /*
 export const AIMS = [{ id: 'first', name: 'Oldindagi' }, { id: 'strong', name: 'Kuchlisi' }, { id: 'weak', name: 'Zaifi' }, { id: 'near', name: 'Yaqini' }] as const
 export type AimId = (typeof AIMS)[number]['id']
 export interface Tower { aim: AimId; kills: number; cell: number; def: AssetDef; level: number; cd: number; rot: number; spent: number; kick: number; hp: number; max: number; flash: number }
-export interface Shot { kind: 'arrow' | 'cannon' | 'ice' | 'magic'; x: number; y: number; z: number; target: Unit; tx: number; ty: number; tz: number; speed: number; dmg: number; team: 0 | 1 | 2; dead: boolean; from?: Unit; tower?: Tower; /** Ko‘rinish kattaligi: minora o‘qi yirik uchadi */ size?: number; magic?: boolean; splash?: number; chill?: number; /** Oddiy zarba: buyum xususiyatlari shunga bog‘lanadi */ basic?: boolean }
+export interface Shot { kind: 'arrow' | 'cannon' | 'ice' | 'magic'; x: number; y: number; z: number; target: Unit; tx: number; ty: number; tz: number; speed: number; dmg: number; team: 0 | 1 | 2; dead: boolean; from?: Unit; tower?: Tower; /** Ko‘rinish kattaligi: minora o‘qi yirik uchadi */ size?: number; magic?: boolean; splash?: number; chill?: number; /** Nishonga yetganda ishlaydi: mahorat o‘qi */ done?: () => void; /** Oddiy zarba: buyum xususiyatlari shunga bog‘lanadi */ basic?: boolean }
 /** Yashirinish o‘yinidagi mash’al: near – yonidagi katak, k – qancha yongani. */
 export interface Lamp { cell: number; near: number; x: number; y: number; z: number; k: number; lit: boolean }
 export interface Gem { cell: number; x: number; y: number; z: number; taken: boolean }
 export interface Build { cell: number; kind: 'wall' | 'fire'; hp: number; max: number }
 export type FxType = 'gold' | 'loot' | 'buy' | 'miss' | 'nova' | 'quake' | 'heal' | 'burn' | 'quest' | 'level' | 'power' | 'boss' | 'dash' | 'spin' | 'heart' | 'xp' | 'hit' | 'boom' | 'die' | 'coin' | 'build' | 'base' | 'chop' | 'pick' | 'found' | 'eat' | 'shoot' | 'swing' | 'wave' | 'ruin' | 'lamp' | 'curse' | 'cast'
-export type Fx = { type: FxType; x: number; y: number; z: number; color?: string; /** Zarar miqdori, ikki karra zarba, burilish, radius va kimniki */ n?: number; crit?: boolean; r?: number; s?: number; by?: number; /** Mahorat ishlatgan qahramon, uning jamoasi, mahorat o‘rni va tayyorlanish vaqti */ id?: number; team?: number; i?: number; t?: number } | { type: 'warn'; x: number; y: number; z: number; s: number; t: number } | { type: 'bolt'; x: number; y: number; z: number; x2: number; y2: number; z2: number }
+export type Fx = { type: FxType; x: number; y: number; z: number; color?: string; /** Zarar miqdori, ikki karra zarba, burilish, radius va kimniki */ n?: number; crit?: boolean; r?: number; s?: number; by?: number; /** Mahorat ishlatgan qahramon, uning jamoasi, mahorat o‘rni va tayyorlanish vaqti */ id?: number; team?: number; i?: number; t?: number } | { type: 'warn'; x: number; y: number; z: number; s: number; t: number } | { type: 'bolt'; x: number; y: number; z: number; x2: number; y2: number; z2: number; color?: string } | /** Mahorat maydoni va yelpig‘ichi */ { type: 'zone'; x: number; y: number; z: number; s: number; el: El; by: number; color: string } | { type: 'cone'; x: number; y: number; z: number; r: number; s: number; color: string }
 export type Cmd = { t: 'build'; c: number; id: string } | { t: 'up' | 'sell' | 'fix'; c: number } | { t: 'aim'; c: number; id: AimId } | { t: 'eat' } | { t: 'next' } | { t: 'dash' } | { t: 'home'; c?: number } | { t: 'cast'; i: number; x?: number; z?: number } | { t: 'learn'; i: number } | { t: 'want'; id: number } | { t: 'hit' } | { t: 'auto'; on: boolean } | { t: 'rebuy' } | { t: 'glyph' } | { t: 'spin' } | { t: 'buy'; id: string } | { t: 'drop'; i: number } | { t: 'potion' } | { t: 'sip'; id?: UseId } | { t: 'use'; i: number; x?: number; z?: number } | { t: 'pick'; i: number } | { t: 'weapon' } | { t: 'hero'; id: string } | { t: 'make'; k: Build['kind'] }
 interface WaveRun { block: Block; n: number; timer: number; queue: CharacterDef[]; gap: number; left: number; open: boolean; /** Keyingi to‘lqinda kimlar keladi */ plan: CharacterDef[]; rare: number }
 export interface Seat { name: string; side?: 0 | 1; char?: string }
@@ -66,18 +69,18 @@ const n = (b: Block, k: string) => Number(b.p[k]), NODE: Partial<Record<AssetKin
 export class Sim {
   private starts: number[]; /** Yurib yetsa bo‘ladigan joylar: daraxtlar ortidagi yopiq bo‘shliqqa hech narsa qurilmaydi */ private near: Int16Array | null = null; hard: { hp: number; dmg: number }
   units: Unit[] = []; players: Player[] = []; towers: Tower[] = []; shots: Shot[] = []; gems: Gem[] = []; lamps: Lamp[] = []; /** La’nat o‘yini: egasi qafasga tushishiga qolgan vaqt */ fuse = 0; builds: Build[] = []; drops: Drop[] = []; fx: Fx[] = []
-  lanes: Lanes | null = null; gold = 0; baseHp = 0; baseMax = 0; time = 0; kills = 0; taken = 0; score: [number, number] = [0, 0]
+  readonly magic = new Magic(this); lanes: Lanes | null = null; gold = 0; baseHp = 0; baseMax = 0; time = 0; kills = 0; taken = 0; score: [number, number] = [0, 0]
   /** Natija 0-tomon (o‘yin egasi) uchun. 1-tomondagi o‘yinchiga teskarisi. */
   result: 'win' | 'lose' | null = null; day = 1; hideT = 0
   waves: WaveRun[] = []; map: GameMap; blocked: Uint8Array; mapDirty = false; towerSet: AssetDef[] = []; readonly lib: ReturnType<typeof itemMap>
   has: Partial<Record<Block['type'], Block>> = {}
-  private r: Rng; private uid = 1; private toBase: Int16Array; private toTeam: [Int16Array, Int16Array]; private thru: Int16Array; private drawn = false; private aimT = 0
+  r: Rng; private uid = 1; private toBase: Int16Array; private toTeam: [Int16Array, Int16Array]; private thru: Int16Array; private drawn = false; private aimT = 0
   private later: { t: number; fn: () => void }[] = []; private pool: Map<WaveRun, CharacterDef[]>
   private nodes = new Map<number, number>(); private regrow: { cell: number; id: string; t: number }[] = []; private fell = false
 
   private chars: Map<string, CharacterDef>
   constructor(public game: Game, chars: Map<string, CharacterDef>, private assets: Map<string, AssetDef>, private opt: SimOptions = {}) {
-    this.chars = new Map(chars); this.r = rng(opt.seed ?? 1); this.lib = itemMap(game); const m = this.map = game.map, N = m.w * m.h; this.starts = gatesOf(m); this.hard = game.hard ?? { hp: 1, dmg: 1 }
+    this.chars = new Map(chars); this.r = rng(opt.seed ?? 1); this.lib = itemMap(game); if (game.blocks.some(b => b.type === 'lanes')) for (const c of game.characters) for (const i of ownItems(c.id)) this.lib.set(i.id, i); const m = this.map = game.map, N = m.w * m.h; this.starts = gatesOf(m); this.hard = game.hard ?? { hp: 1, dmg: 1 }
     this.blocked = new Uint8Array(N); const ends = [m.spawn, m.base, ...this.starts].filter(c => c >= 0); this.near = ends.length ? field(m, ends, false) : null; const rt = route(m); this.toBase = rt.field; this.drawn = rt.drawn; this.toTeam = [new Int16Array(N).fill(-1), new Int16Array(N).fill(-1)]; this.thru = this.toTeam[0]
     for (const b of game.blocks) { if (b.type === 'powers' && game.blocks.some(x => x.type === 'lanes')) continue; this.has[b.type] ??= b; if (b.type === 'waves') this.waves.push({ block: b, n: 0, timer: n(b, 'first'), queue: [], gap: 0, left: 0, open: false, plan: [], rare: 0 }) }
     this.pool = new Map(this.waves.map(w => [w, this.defs(w.block, 'chars')])); for (const w of this.waves) this.compose(w)
@@ -127,7 +130,7 @@ export class Sim {
   cellAt(x: number, z: number) { const X = Math.floor(x), Z = Math.floor(z); return X < 0 || Z < 0 || X >= this.map.w || Z >= this.map.h ? -1 : Z * this.map.w + X }
   unit(def: CharacterDef, cell: number, k: number, team: 0 | 1 | 2, ai: Ai): Unit {
     const foe = team === 1 && ai !== 'player' && !this.opt.stress && !this.has.seek && !this.has.lanes, hp = Math.round(def.stats.hp * k * (foe ? this.hard.hp : 1))
-    return { id: this.uid++, def, team, ai, player: -1, ...this.center(cell), rot: Math.PI / 4, hp, max: hp, speed: def.stats.speed, dmg: def.stats.damage * (foe ? this.hard.dmg : 1), act: 'idle', t: this.r() * 2, cd: .4, slow: 0, chill: .5, flash: 0, dead: -1, ox: (this.r() - .5) * .5, oz: (this.r() - .5) * .5, wave: null, busy: 0, caught: false, goal: -1, nav: null, think: this.r() * .3, home: cell, kx: 0, kz: 0, boss: false, dash: 0, dx: 0, dz: 0, safe: 0, hold: 0, free: 0, elite: '', burn: 0, burnT: 0, burnBy: null, lane: 0, way: 1, prey: null, flee: false, skill: 4, age: 0, line: false, trait: this.has.seek ? 'none' : traitOf(def), hits: 0, foe: 0, row: 0, last: traitOf(def) === 'siphon' ? 0 : -9, risen: false, buff: { guard: 0, rally: 0, rage: 0, hide: 0, dbl: 0, fast: 0, mend: 0, drink: 0, brew: 0, pure: 0, cloak: 0, mirror: 0, lust: 0, shock: 0 }, thin: 0, told: -1, stun: 0, mute: 0, life: 0, kind: 0, super: 0 }
+    return { id: this.uid++, def, team, ai, player: -1, ...this.center(cell), rot: Math.PI / 4, hp, max: hp, speed: def.stats.speed, dmg: def.stats.damage * (foe ? this.hard.dmg : 1), act: 'idle', t: this.r() * 2, cd: .4, slow: 0, chill: .5, flash: 0, dead: -1, ox: (this.r() - .5) * .5, oz: (this.r() - .5) * .5, wave: null, busy: 0, caught: false, goal: -1, nav: null, think: this.r() * .3, home: cell, kx: 0, kz: 0, boss: false, dash: 0, dx: 0, dz: 0, safe: 0, hold: 0, free: 0, elite: '', burn: 0, burnT: 0, burnBy: null, lane: 0, way: 1, prey: null, flee: false, skill: 4, age: 0, line: false, trait: this.has.seek ? 'none' : traitOf(def), hits: 0, foe: 0, row: 0, last: traitOf(def) === 'siphon' ? 0 : -9, risen: false, buff: { guard: 0, rally: 0, rage: 0, hide: 0, dbl: 0, fast: 0, mend: 0, drink: 0, brew: 0, pure: 0, cloak: 0, mirror: 0, lust: 0, shock: 0, shell: 0, quick: 0, grow: 0, undying: 0, invert: 0, reborn: 0, root: 0, blind: 0, weak: 0, mark: 0, fear: 0, taunt: 0, disarm: 0 }, shell: 0, au: [0, 0, 0, 0], hexBy: null, thin: 0, told: -1, stun: 0, mute: 0, life: 0, kind: 0, super: 0 }
   }
   get hero() { return this.players[0]?.unit ?? null }
   get enemies() { const h = this.lanes && this.hero; let k = 0; for (const u of this.units) if (u.team !== 0 && u.dead < 0 && (!h || Math.hypot(u.x - h.x, u.z - h.z) < 7)) k++; return k }
@@ -204,7 +207,7 @@ export class Sim {
   private barter(p: Player, c: Cmd): boolean {
     const u = p.unit, Z = this.lanes!; if (!u || !this.has.shop || ((c.t === 'buy' || c.t === 'drop') && !this.canShop(p))) return false
     if (c.t === 'buy') {
-      const d = this.lib.get(c.id), o = this.owned(p); if (!d || canBuy(this.lib, o.list, c.id, p.purse)) return false; if (d.use && p.stock[d.use] + p.mail.filter(m => m.id === c.id).length >= USES[d.use].max) return false
+      const d = this.lib.get(c.id), o = this.owned(p); if (!d || (d.hero && d.hero !== u.def.id) || canBuy(this.lib, o.list, c.id, p.purse)) return false; if (d.use && p.stock[d.use] + p.mail.filter(m => m.id === c.id).length >= USES[d.use].max) return false
       const t = this.trip(p, c.id), q = quote(this.lib, o.list, c.id), need = q.use.filter(i => i < o.bag.length).map(i => o.bag[i]), via = q.use.filter(i => i >= o.bag.length).map(i => o.mail[i - o.bag.length]); p.purse -= q.pay; p.mail = p.mail.filter(m => !via.includes(m)); const m: Mail = { id: c.id, need: [...need, ...via.flatMap(v => v.need)], t, all: Math.max(.1, t) }
       if (t <= 0) this.hand(p, m); else p.mail.push(m); this.emit('buy', u, .2, undefined, { by: u.player, n: tier(this.lib, c.id) }); return true
     }
@@ -223,7 +226,9 @@ export class Sim {
   private useItem(p: Player, i: number, at?: { x: number; z: number }): boolean {
     const u = p.unit, id = p.items[i], a = this.lib.get(id ?? '')?.act; if (!u?.kit || !a || u.dead >= 0 || (u.stun > 0 && a !== 'toliq') || p.useCd[id] > 0) return false; const A = ACTS[a], T = this.lanes!.T
     if (a === 'kochish') return false
-    if (a === 'tez') { u.buff.fast = Math.max(u.buff.fast, 4); this.emit('dash', u, .1, undefined, { r: u.rot }) }
+    if (a === 'itar') { u.buff.root = 0; u.dx = Math.sin(u.rot); u.dz = Math.cos(u.rot); u.dash = this.clear(u.x, u.z, u.dx, u.dz, 4) / 10.5; this.emit('dash', u, .1, undefined, { r: u.rot }) }
+    else if (a === 'girdob') { u.safe = u.stun = 2; u.slow = u.burnT = 0; this.emit('spin', u, .3, undefined, { s: 1.6, by: u.player }) }
+    else if (a === 'tez') { u.buff.fast = Math.max(u.buff.fast, 4); this.emit('dash', u, .1, undefined, { r: u.rot }) }
     else if (a === 'toliq') { u.buff.pure = Math.max(4, 8 - p.pures++); u.stun = u.mute = u.slow = u.burnT = 0; this.emit('power', u, .2, '#ffd98a', { by: u.player }) }
     else if (a === 'oltin') { let t: Unit | null = null, bd = 4.5; for (const e of this.units) if (e.dead < 0 && !e.boss && !e.life && (e.ai === 'lane' ? e.team === 1 - u.team : e.ai === 'wild' && e.kind < 3) && this.lanes!.seen(u.team, e)) { const d = Math.hypot(e.x - u.x, e.z - u.z); if (d < bd) { bd = d; t = e } } if (!t) return false; const k = Math.round(190 * T.gold), xp = this.lanes!.pay(t, u).xp; this.fx.push({ type: 'bolt', x: u.x, y: u.y + .8, z: u.z, x2: t.x, y2: t.y + .4, z2: t.z }); this.emit('gold', t, .9, undefined, { n: k, by: u.player }); this.earn(p, k); this.study(u, xp * 2 * T.xp); u.kit.hits++; this.fall(t, null, null) }
     else if (a === 'manalar' || a === 'saf' || a === 'parda') for (const e of this.units) { if (e.team !== u.team || e.dead >= 0 || e.fort || Math.hypot(e.x - u.x, e.z - u.z) > 5) continue; if (a === 'manalar') { if (e.kit) e.kit.mp = Math.min(e.kit.mmax, e.kit.mp + 120); else continue } else if (a === 'saf') e.buff.guard = Math.max(e.buff.guard, 3); else e.buff.cloak = 8; this.emit('power', e, .2, a === 'manalar' ? '#7fb0ea' : a === 'saf' ? '#dfe9c4' : '#c9a0ff', { by: u.player }) }
@@ -258,11 +263,13 @@ export class Sim {
   // --- Uch yo‘l qahramoni: to‘rt mahorat, mana, daraja
   /** Darajasi, xususiyatlari va buyumlaridan jon, zarba, mana va tezlik chiqadi. */
   fit(u: Unit) {
-    const h = u.kit!, p = this.players[u.player] as Player | undefined, D = u.def.stats, A = attrs(u.def, h), st = passives(u.def, h); st.armor = (st.armor ?? 0) + A.chaqqon * .22; st.haste = (st.haste ?? 0) + A.chaqqon * .7; st.regen = (st.regen ?? 0) + .4 + A.kuch * .035; st.mreg = (st.mreg ?? 0) + (.3 + A.aql * .032) * (this.lanes?.T === TEMPOS.full ? 1 : 1.5); h.st = st
+    const h = u.kit!, p = this.players[u.player] as Player | undefined, D = u.def.stats, A = attrs(u.def, h), st: Partial<Record<IStat, number>> = { armor: A.chaqqon * .22, haste: A.chaqqon * .7, regen: .4 + A.kuch * .035 }; u.trait = 'none'; st.mreg = (.3 + A.aql * .032) * (this.lanes?.T === TEMPOS.full ? 1 : 1.5); h.st = st
     const g = p ? 1 : 1 + this.time / 60 * (this.lanes?.T.gear ?? .1), H = !p && u.team === this.tough ? { hp: this.hard.hp ** .6, dmg: this.hard.dmg ** .6 } : { hp: 1, dmg: 1 }, s = p ? p.st = this.sum(p) : st
-    const m = Math.round((130 + D.hp * .35 + A.kuch * 6 + (h.rank - 1) * 4 + (s.hp ?? 0)) * g * H.hp), mm = Math.round(40 + A.aql * 5 + (s.mana ?? 0)); if (m > u.max && u.dead < 0 && u.max) u.hp += m - u.max; u.max = m; u.hp = Math.min(m, u.hp); h.mp = Math.min(mm, h.mp + (h.mmax ? Math.max(0, mm - h.mmax) : mm)); h.mmax = mm
+    const m = Math.round((130 + D.hp * .35 + A.kuch * 6 + (h.rank - 1) * 4 + (s.hp ?? 0)) * g * H.hp + h.heap), mm = Math.round(40 + A.aql * 5 + (s.mana ?? 0)); if (m > u.max && u.dead < 0 && u.max) u.hp += m - u.max; u.max = m; u.hp = Math.min(m, u.hp); h.mp = Math.min(mm, h.mp + (h.mmax ? Math.max(0, mm - h.mmax) : mm)); h.mmax = mm
     u.dmg = (8 + D.damage * .35 + A[A.main] * .6) * (1 + (s.dmg ?? 0) / 100) * g * H.dmg; u.speed = (1.75 + D.speed * .3) * (1 + (s.speed ?? 0) / 100)
   }
+  /** Himoyasi foizda: oddiy zarbadan zirh, mahoratdan sehr himoyasi. Uch yo‘l qahramonlarining tug‘ma zirhi yumshatilgan: farqni buyum va daraja yaratadi. */
+  ward(u: Unit, magic: boolean) { const d = u.def.stats, V = this.stat(u), k = u.kit ? [.3, .35] : [1, 1]; return magic ? (u.kit ? 10 : 0) + d.resist * k[1] + (V.resist ?? 0) + u.au[3] : d.armor * k[0] + (V.armor ?? 0) - (u.thin > 0 ? 14 : 0) + u.au[0] }
   stat(u: Unit): Partial<Record<IStat, number>> { return u.player >= 0 ? this.players[u.player].st : u.kit?.st ?? {} }
   learn(u: Unit, i: number) { const h = u.kit!; if (!canLearn(h, i)) return false; h.pts--; h.lv[i]++; this.fit(u); return true }
   /** Pulga tirilish narxi: daraja va vaqt bilan o‘sadi. */
@@ -271,13 +278,12 @@ export class Sim {
   /** Kim mahorat ishlatayotgani ko‘rinsin: oyog‘i ostida doira va tepasida nomi. t – tayyorlanish vaqti (botlarda), 0 – darrov. */
   tell(u: Unit, i: number, t = 0) { u.told = this.time + t + .1; this.emit('cast', u, .05, undefined, { id: u.id, team: u.team, i, t, by: u.player }) }
   castKit(u: Unit, i: number, at?: { x: number; z: number }) {
-    const h = u.kit!, s = kitOf(u.def).skills[i]; if (!s?.id || !h.lv[i] || h.cd[i] > 0 || h.mp < s.mana || u.dead >= 0 || u.stun > 0 || u.mute > 0) return false
-    const veil = u.buff.hide; u.buff.hide = 0; if (!this.cast(u, s.id, 1 + .06 * (h.lv[i] - 1) + (i === 3 ? .15 : 0), this.players[u.player] ?? null, { d: skillPower(u.def, h, i) * (!h || u.player >= 0 || u.team !== this.tough ? 1 : this.hard.dmg), at, top: i === 3 })) { u.buff.hide = veil; return false }
-    if (this.lanes && this.time > u.told) this.tell(u, i)
-    h.mp -= s.mana; h.cd[i] = skillCd(u.def, h, i, this.stat(u).cdr); return true
+    const h = u.kit!, s = kitOf(u.def).skills[i]; if (!s?.spell || !h.lv[i] || h.cd[i] > 0 || h.mp < s.mana || u.dead >= 0 || u.stun > 0 || u.mute > 0 || u.buff.fear > 0) return false
+    const veil = u.buff.hide; u.buff.hide = 0; h.cd[i] = this.magic.cd(u, i); if (!this.magic.cast(u, i, at)) { u.buff.hide = veil; h.cd[i] = 0; return false }
+    if (this.time > u.told) this.tell(u, i); this.step1(this.players[u.player] ?? null, 'skill', 1); h.mp -= s.mana; const P = this.players[u.player]; if (P) P.edge = true; return true
   }
   /** Mahorat kimga: ko‘rsatilgan joyga eng yaqini, bo‘lmasa yaqindagi qahramon, u ham bo‘lmasa eng yaqin dushman. */
-  private aimed(u: Unit, R: number, at?: { x: number; z: number }) { let t: Unit | null = null, bs = 1e9; for (const e of this.units) { if (e.team === u.team || e.dead >= 0 || e.fort || !this.lanes!.seen(u.team, e)) continue; const d = Math.hypot(e.x - u.x, e.z - u.z); if (d > R + .4) continue; const v = at ? Math.hypot(e.x - at.x, e.z - at.z) : d - (e.kit ? 20 : 0); if (v < bs && (!at || v < 1.8)) { bs = v; t = e } } return t }
+  aimed(u: Unit, R: number, at?: { x: number; z: number }) { let t: Unit | null = null, bs = 1e9; for (const e of this.units) { if (e.team === u.team || e.dead >= 0 || e.fort || !this.lanes!.seen(u.team, e)) continue; const d = Math.hypot(e.x - u.x, e.z - u.z); if (d > R + .4) continue; const v = at ? Math.hypot(e.x - at.x, e.z - at.z) : d - (e.kit ? 20 : 0); if (v < bs && (!at || v < 1.8)) { bs = v; t = e } } return t }
   /** Mahoratning o‘zi: o‘yinchi ham, bot qahramon va boshliq ham shuni ishlatadi. o.d – mahorat kuchi (bo‘lmasa oddiy zarbasi). */
   cast(u: Unit, id: SkillId, k = 1, p: Player | null = null, o: { d: number; at?: { x: number; z: number }; top?: boolean } = { d: u.dmg }): boolean {
     const by = u.player, D = o.d, R = FAR[id]; let t = R ? u.kit ? this.aimed(u, R, o.at) : this.foe(u, R) : null
@@ -317,9 +323,11 @@ export class Sim {
     }
     return true
   }
+  /** Shu joyda tursa bo‘ladimi: mahorat bilan ko‘chganda. */
+  open2(x: number, z: number, y: number) { const c = this.cellAt(x, z); return c >= 0 && walkable(this.map, c, this.blocked) && Math.abs(this.groundAt(x, z) - y) < 1 }
   /** "Osmon g‘azabi" kimga tushadi: uch yo‘lda hamma tirik raqib qahramonga, boshqa o‘yinda yaqindagi sakkiztasiga. */
   private sunned(u: Unit) { return this.lanes ? this.units.filter(e => e.team === 1 - u.team && e.kit && e.dead < 0 && !(e.buff.hide > 0)) : this.near2(u, 12).slice(0, 8) }
-  private hop(u: Unit, d: { x: number; z: number }, max: number) { for (let q = max; q > 1.2; q -= .5) { const c = this.cellAt(u.x + d.x * q, u.z + d.z * q); if (c >= 0 && this.near && this.near[c] >= 0 && walkable(this.map, c, this.blocked)) { this.emit('dash', u, .1, undefined, { r: Math.atan2(d.x, d.z) }); Object.assign(u, this.center(c)); this.emit('power', u, .1, undefined, { by: u.player }); return true } } return false }
+  hop(u: Unit, d: { x: number; z: number }, max: number) { for (let q = max; q > 1.2; q -= .5) { const c = this.cellAt(u.x + d.x * q, u.z + d.z * q); if (c >= 0 && this.near && this.near[c] >= 0 && walkable(this.map, c, this.blocked)) { this.emit('dash', u, .1, undefined, { r: Math.atan2(d.x, d.z) }); Object.assign(u, this.center(c)); this.emit('power', u, .1, undefined, { by: u.player }); return true } } return false }
   /** Bot qahramon va boshliq o‘z mahoratini ishlatadi. Zarar beradiganidan oldin yerda doira chiqadi: qochib ulgursa bo‘ladi. */
   think(u: Unit, dt: number, t: Unit | null, every = 9) {
     if ((u.skill -= dt) > 0 || !t || t.fort || u.busy > 0) return
@@ -328,7 +336,7 @@ export class Sim {
     const at = far ? t : u; this.fx.push({ type: 'warn', x: at.x, y: at.y, z: at.z, s: area, t: .75 }); u.busy = .8; u.act = 'cast'; u.t = 0; this.wait(.75, () => { if (u.dead < 0) this.cast(u, id) })
   }
   /** Hozirgi yurish tezligi: muz sekinlatadi, na’ra tezlatadi. */
-  pace(u: Unit) { return u.speed * (u.slow > 0 ? u.player >= 0 && !this.has.seek && !this.lanes ? Math.max(.6, u.chill) : u.chill : 1) * (u.buff.rally > 0 ? 1.2 : 1) * (u.buff.fast > 0 ? 1.6 : 1) * (u.buff.hide > 0 ? 1.12 : 1) }
+  pace(u: Unit) { return u.speed * (u.slow > 0 ? u.player >= 0 && !this.has.seek && !this.lanes ? Math.max(.6, u.chill) : u.chill : 1) * (u.buff.rally > 0 ? 1.2 : 1) * (u.buff.fast > 0 ? 1.6 : 1) * (u.buff.hide > 0 ? 1.12 : 1) * (this.lanes ? this.magic.walk(u) : 1) }
   /** Yashirinish o‘yinidagi hiyla. */
   private trick(p: Player, u: Unit) {
     const id = trickOf(u.def, this.isSeeker(u)), T = TRICKS[id]; if (this.hideT > 0 && this.isSeeker(u)) return false
@@ -501,7 +509,7 @@ export class Sim {
     if ((this.aimT -= dt) <= 0) this.aim()
     const L = this.later; this.later = []; for (const l of L) if ((l.t -= dt) <= 0) l.fn(); else this.later.push(l)
     if (this.regrow.length) this.regrow = this.regrow.filter(q => { if ((q.t -= dt) > 0 || this.blocked[q.cell] || this.units.some(u => u.dead < 0 && this.cellAt(u.x, u.z) === q.cell)) return true; this.map.items[q.cell] = q.id; this.mapDirty = true; this.repath(); return false })
-    this.bins(); this.lanes?.step(dt); this.heroes(dt)
+    this.bins(); this.lanes?.step(dt); if (this.lanes) this.magic.step(dt); this.heroes(dt)
     for (const u of this.units) this.move(u, dt)
     if (this.drops.length) this.collect(dt)
     if (this.units.some(u => u.dead > 1.6 && !this.stays(u))) this.units = this.units.filter(u => u.dead <= 1.6 || this.stays(u))
@@ -561,17 +569,19 @@ export class Sim {
 
   private move(u: Unit, dt: number) {
     u.t += dt * (u.act === 'walk' || u.act === 'run' ? Math.max(.6, u.speed * (u.slow > 0 ? u.chill : 1) / (u.act === 'run' ? 2.4 : .86) / (u.boss ? 1.6 : 1)) : 1); u.flash = Math.max(0, u.flash - dt * 6); u.slow = Math.max(0, u.slow - dt); u.safe -= dt; u.hold -= dt; u.cd -= dt; u.busy -= dt; for (const k in u.buff) if (u.buff[k as 'guard'] > 0) u.buff[k as 'guard'] -= dt; u.stun -= dt; u.mute -= dt; u.thin -= dt; if (u.buff.pure > 0) u.stun = u.mute = u.slow = 0; if (u.life > 0 && u.dead < 0 && (u.life -= dt) <= 0) { u.hp = 0; u.dead = 1.7; this.emit('curse', u, .3, '#8fd070', { by: -1 }); return }
-    if (u.dead < 0 && u.trait === 'toil') u.hp = Math.min(u.max, u.hp + u.max * .008 * dt); else if (u.dead < 0 && u.trait === 'siphon' && (u.last += dt) > .5) { u.last = 0; for (const e of this.near2(u, 2).slice(0, 4)) if (!e.fort) { const d = u.dmg * .16; this.sear(e, d, u); u.hp = Math.min(u.max, u.hp + d) } }
+    if (u.dead < 0 && u.trait === 'toil') u.hp = Math.min(u.max, u.hp + u.max * .008 * dt); else if (u.dead < 0 && u.trait === 'mend' && this.time - u.last > 4) u.hp = Math.min(u.max, u.hp + u.max * .03 * dt); else if (u.dead < 0 && u.trait === 'siphon' && (u.last += dt) > .5) { u.last = 0; for (const e of this.near2(u, 2).slice(0, 4)) if (!e.fort) { const d = u.dmg * .16; this.sear(e, d, u); u.hp = Math.min(u.max, u.hp + d) } }
     if (u.dead < 0 && u.burnT > 0) { const q = Math.ceil(u.burnT * 2); u.burnT -= dt; if (Math.ceil(u.burnT * 2) !== q) this.sear(u, u.burn / 2, u.burnBy) } if (u.elite === 'heal' && u.dead < 0) u.hp = Math.min(u.max, u.hp + u.max * .035 * dt)
     if (u.dead >= 0) {
       u.dead += dt; const p = this.players[u.player], wait = u.fort ? 1e9 : p ? p.revive : u.ai === 'champ' ? this.lanes!.back(u) : this.has.team ? n(this.has.team, 'back') : 1e9
-      if (this.stays(u) && !u.caught && u.dead >= wait) { Object.assign(u, this.center(u.home), { hp: u.max, dead: -1, act: 'idle', risen: false }); u.way = 1; u.prey = null; u.flee = false; u.life = 0; if (u.kit) { this.fit(u); u.hp = u.max; u.kit.mp = u.kit.mmax; u.kit.by.clear(); u.stun = u.mute = u.slow = u.burnT = 0 } if (p) p.food = Math.max(p.food, 50); else if (this.lanes) { /* bot qahramon yuqorida tayyorlandi */ } else if (this.has.team) { const k = 1 + this.time / 60 * (u.team ? .6 * this.hard.hp : .4); u.max = u.hp = Math.round(u.def.stats.hp * k * (u.team ? this.hard.hp : 1)); u.dmg = u.def.stats.damage * k * (u.team ? this.hard.dmg : 1) } this.emit('build', u); this.aimT = 0 }
+      if (this.stays(u) && !u.caught && u.dead >= wait) { Object.assign(u, this.center(u.home), { hp: u.max, dead: -1, act: 'idle', risen: false }); u.way = 1; u.prey = null; u.flee = false; u.life = 0; if (u.kit) { this.fit(u); u.hp = u.max; u.kit.mp = u.kit.mmax; u.kit.by.clear(); u.stun = u.mute = u.slow = u.burnT = 0; for (const k in u.buff) u.buff[k as 'guard'] = 0 } if (p) p.food = Math.max(p.food, 50); else if (this.lanes) { /* bot qahramon yuqorida tayyorlandi */ } else if (this.has.team) { const k = 1 + this.time / 60 * (u.team ? .6 * this.hard.hp : .4); u.max = u.hp = Math.round(u.def.stats.hp * k * (u.team ? this.hard.hp : 1)); u.dmg = u.def.stats.damage * k * (u.team ? this.hard.dmg : 1) } this.emit('build', u); this.aimT = 0 }
       return
     }
     const c = this.cellAt(u.x, u.z); u.y += (this.groundAt(u.x, u.z) - u.y) * Math.min(1, dt * 25)
     if (u.kx || u.kz) { if (u.ai !== 'base' && u.ai !== 'fort') this.slide(u, u.kx * dt, u.kz * dt, false); const q = Math.exp(-dt * 9); u.kx *= q; u.kz *= q; if (Math.abs(u.kx) + Math.abs(u.kz) < .1) u.kx = u.kz = 0 }
     if (u.caught) return this.act(u, 'sneak')
     if (u.stun > 0 && !u.fort) return this.act(u, 'idle')
+    // Qo‘rqitilgan qochadi, jalb qilingan o‘sha qahramonga hujum qiladi: o‘z xohishi bilan yurolmaydi
+    if ((u.buff.fear > 0 || u.buff.taunt > 0) && u.hexBy && !u.fort && u.dash <= 0) { const e = u.hexBy, run = u.buff.fear > 0, x = e.x - u.x, z = e.z - u.z, l = Math.hypot(x, z) || 1, k = this.pace(u) * dt * (run ? -.8 : 1) / l, R = isRanged(u.def) ? 4 : 1.1; this.turn(u, Math.atan2(run ? -x : x, run ? -z : z), dt); if (run || l > R) { this.slide(u, x * k, z * k); return this.act(u, 'run') } if (e.dead < 0 && u.cd <= 0) { u.cd = u.kit ? this.beat(u) : 1.25; this.strike(u, e) } if (u.busy <= 0) this.act(u, 'idle'); return }
     if (u.dash > 0 && u.ai !== 'base') { u.dash -= dt; this.slide(u, u.dx * 10.5 * dt, u.dz * 10.5 * dt); return this.act(u, 'run') }
     if (u.ai === 'player') return this.movePlayer(u, dt)
     if (u.ai === 'seek' || u.ai === 'hide') return this.moveSneaky(u, dt)
@@ -704,7 +714,7 @@ export class Sim {
     if (!mv && u.busy <= 0) this.act(u, 'idle')
   }
   /** Uch yo‘lda zarba oralig‘i. */
-  beat(u: Unit) { const p = this.players[u.player]; return Math.max(.3, 1.25 / (1 + ((this.stat(u).haste ?? 0) + (p?.rushT > 0 ? p.rush * 7 : 0)) / 100) / (u.buff.rage > 0 ? 1.6 : 1)) }
+  beat(u: Unit) { const p = this.players[u.player]; return Math.max(.3, 1.25 / Math.max(.4, 1 + ((this.stat(u).haste ?? 0) + this.magic.haste(u) + (p?.rushT > 0 ? p.rush * 7 : 0)) / 100) / (u.buff.rage > 0 ? 1.6 : 1)) }
   /** Shu zarba bilan yiqiladimi (oxirgi zarba). */
   lethal(u: Unit, e: Unit) { return e.hp <= u.dmg * (u.buff.dbl > 0 ? 2 : 1) * (1 - Math.min(90, u.def.weapon === 'staff' ? e.def.stats.resist : e.def.stats.armor) / 100) }
   /** Uch yo‘lda kimni uradi: odam tanlagani, bo‘lmasa oxirgi zarbasi yetadigan askar, keyin yaqindagi. Yurayotganda faqat buyruq bilan uradi, shuning uchun qo‘shinni bekorga itarmaydi. */
@@ -723,6 +733,7 @@ export class Sim {
     this.later.push({ t: T, fn: () => { if (u.dead >= 0) return; this.emit('boom', p, .1, '#d9b98a'); for (const e of this.units) if (e.team !== u.team && e.dead < 0 && Math.hypot(e.x - p.x, e.z - p.z) < R) this.hurt(e, u.dmg * 1.25, u.team, u, false, 6) } })
   }
   strike(u: Unit, t: Unit) {
+    if (u.buff.disarm > 0) return
     const far = isRanged(u.def), a: Act = u.def.weapon === 'bow' ? 'shoot' : u.def.weapon === 'staff' ? 'cast' : 'attack'
     if (u.buff.hide > 0) u.buff.hide = 0; const P = this.lanes ? undefined : this.players[u.player], by = u.player; if (P) { P.chain = P.chainT > 0 ? P.chain % 3 + 1 : 1; P.chainT = 1.3 } const third = !!P && P.chain === 3, arc = P ? 1.5 * this.reach(P) * (third ? 1.2 : 1) : 1.45
     u.act = a; u.t = 0; u.busy = .42; if (P || by >= 0) this.emit(far ? 'shoot' : 'swing', u, .35, undefined, { r: u.rot, s: arc, crit: third, by })
@@ -736,14 +747,14 @@ export class Sim {
   /** O‘yinchining sumkasida shu xususiyatli buyum bormi. */
   owns(u: Unit | null, id: PropId) { const p = u && this.players[u.player]; return !!p && !!this.lanes && p.items.some(i => this.lib.get(i)?.prop === id) }
   /** Xususiyat tayyor bo‘lsa ishlatadi va qayta tayyorlanishini boshlaydi. */
-  private fires(u: Unit, id: PropId) { const p = this.players[u.player]; if (!this.owns(u, id) || p.useCd[id] > 0) return false; p.useCd[id] = PROPS[id].cd; return true }
+  fires(u: Unit, id: PropId) { const p = this.players[u.player]; if (!this.owns(u, id) || p.useCd[id] > 0) return false; p.useCd[id] = PROPS[id].cd; return true }
   private basic = false
   /** Uch yo‘lda oddiy zarba: avval kuchaytiradigan, keyin zarbadan chiqadigan xususiyatlar. */
   private blow(u: Unit, t: Unit, d: number, push: number) {
-    const p = this.players[u.player]; if (!p?.items.length || t.team === u.team) { this.basic = true; this.hurt(t, d, u.team, u, false, push); this.basic = false; return }
-    const k = ++p.blows; let crit = false; if (!t.fort && t.hp < t.max * .3 && this.owns(u, 'ijro')) d *= 1.5; if (t.fort && k % 3 === 0 && this.owns(u, 'buzgin')) d *= 2; if (t.kit && this.fires(u, 'nishon')) { crit = true; d *= 2 + (p.st.critx ?? 0) / 100 }
+    d = this.magic.before(u, t, d); if (d < 0) return; const p = this.players[u.player]; if (!p?.items.length || t.team === u.team) { this.basic = true; this.hurt(t, d, u.team, u, false, push); this.basic = false; return this.magic.after(u, t, d) }
+    const k = ++p.blows; let crit = false; if (!t.fort && t.hp < t.max * .3 && this.owns(u, 'ijro')) d *= 1.5; if (t.fort && k % 3 === 0 && this.owns(u, 'buzgin')) d *= 2; if (t.kit && this.owns(u, 'manakush')) { t.kit.mp = Math.max(0, t.kit.mp - 12); d += 12 } if (u.hp > u.max * .75 && this.owns(u, 'toliqkuch')) d *= 1.2; if (p.edge && this.owns(u, 'tigsehr')) { d *= 1.7; p.edge = false; this.emit('power', t, .2, '#8fd0ff', { by: u.player }) } if (t.kit && this.fires(u, 'nishon')) { crit = true; d *= 2 + (p.st.critx ?? 0) / 100 }
     if (this.owns(u, 'shiddat')) { p.rush = Math.min(6, (p.rushT > 0 ? p.rush : 0) + 1); p.rushT = 3 }
-    this.basic = true; this.hurt(t, d, u.team, u, crit, push); this.basic = false; if (!t.fort && this.owns(u, 'yorma')) for (const e of this.near2(u, 1.6, t)) if (e !== t) this.sear(e, d * .4, u); if (t.dead >= 0 || t.fort) return
+    this.basic = true; this.hurt(t, d, u.team, u, crit, push); this.basic = false; if (!t.fort && this.owns(u, 'yorma')) for (const e of this.near2(u, 1.6, t)) if (e !== t) this.sear(e, d * .4, u); this.magic.after(u, t, d); if (t.dead >= 0 || t.fort) return
     if (this.owns(u, 'eritma')) t.thin = 4; if (this.owns(u, 'gangit') && this.r() < .18) t.stun = Math.max(t.stun, t.boss ? .2 : .8); if (k % 5 === 0 && this.owns(u, 'muzlat')) { t.stun = Math.max(t.stun, t.boss ? .2 : .7); this.emit('nova', t, .1, undefined, { s: .7, by: u.player }) } if (k % 4 === 0 && this.owns(u, 'zanjir')) this.leap(t, u, d * .7, 4)
   }
   private gone(u: Unit) { if (u.wave) { u.wave.left--; u.wave = null } }
@@ -756,16 +767,17 @@ export class Sim {
     if (by !== null && ((u.trait === 'block' && ++u.hits % 4 === 0) || (u.trait === 'dodge' && this.r() < .2) || (u.trait === 'luck' && u.hp < u.max * .35 && this.r() < .5))) { this.emit('miss', u, .6, undefined, { by: u.player }); return }
     if (src) {
       const T = src.trait, far = Math.hypot(u.x - src.x, u.z - src.z)
-      if (T === 'eagle' && far > 3) d *= 1.4; else if (T === 'rage') d *= 1 + .7 * (1 - src.hp / src.max); else if (T === 'ambush') { if (this.time - src.last > 3) { d *= 2; crit = true } src.last = this.time } else if (T === 'duel') { src.row = src.foe === u.id ? Math.min(5, src.row + 1) : 0; src.foe = u.id; d *= 1 + .1 * src.row }
+      if (T === 'eagle' && far > 3) d *= 1.4; else if (T === 'rage') d *= 1 + .7 * (1 - src.hp / src.max); else if (T === 'ambush') { if (this.time - src.last > 3) { d *= 2; crit = true } src.last = this.time } else if (T === 'brawl' || T === 'champ') { const c = this.near2(src, 2.2).filter(e => !e.fort).length; d *= T === 'brawl' ? 1 + Math.min(.48, .08 * c) : c < 2 ? 1.3 : 1 } else if (T === 'hunter') { if (u.boss || u.elite) d *= 1.4 } else if (T === 'reap') { if (u.hp < u.max * .3) d *= 1.6 } else if (T === 'stab') { if (Math.cos(u.rot - Math.atan2(u.x - src.x, u.z - src.z)) > .35) { d *= 1.6; crit = true } } else if ((T === 'twin' || T === 'ram') && push > 0) { src.row++; if (T === 'twin' && src.row % 3 === 0) d *= 2; if (T === 'ram' && src.row % 4 === 0 && !u.fort) { u.stun = Math.max(u.stun, u.boss ? .15 : .7); push += 4 } } else if (T === 'duel') { src.row = src.foe === u.id ? Math.min(5, src.row + 1) : 0; src.foe = u.id; d *= 1 + .1 * src.row }
       if (src.buff.rally > 0) d *= 1.3; let up = 0; for (const l of this.leads) if (l !== src && l.team === src.team && Math.hypot(l.x - src.x, l.z - src.z) < 5) up = Math.max(up, (l.trait === 'lead' ? 20 : 0) + (this.stat(l).lead ?? 0)); if (up) d *= 1 + up / 100
-      if (!u.fort) { if (T === 'ember') { u.burn = Math.max(u.burnT > 0 ? u.burn : 0, src.dmg * .2); u.burnT = 3; u.burnBy = src } else if (T === 'infect') { u.burn = Math.max(u.burnT > 0 ? u.burn : 0, src.dmg * .25); u.burnT = 3; u.burnBy = src; u.chill = u.slow > 0 ? Math.min(u.chill, .8) : .8; u.slow = Math.max(u.slow, 1) } else if (T === 'frost') { u.chill = u.slow > 0 ? Math.min(u.chill, .65) : .65; u.slow = Math.max(u.slow, 1.3) } }
+      if (!u.fort) { if (T === 'ember') { u.burn = Math.max(u.burnT > 0 ? u.burn : 0, src.dmg * .2); u.burnT = 3; u.burnBy = src } else if (T === 'sunder') u.thin = 4; else if (T === 'jinx') { if (push > 0 && this.r() < .15) { u.stun = Math.max(u.stun, u.boss ? .2 : 1); this.emit('curse', u, .3, '#b98cff', { by: -1 }) } } else if (T === 'infect') { u.burn = Math.max(u.burnT > 0 ? u.burn : 0, src.dmg * .25); u.burnT = 3; u.burnBy = src; u.chill = u.slow > 0 ? Math.min(u.chill, .8) : .8; u.slow = Math.max(u.slow, 1) } else if (T === 'frost') { u.chill = u.slow > 0 ? Math.min(u.chill, .65) : .65; u.slow = Math.max(u.slow, 1.3) } }
       if (S) { if (S.siege && u.fort) d *= 1 + S.siege / 100; if (S.horde && (u.ai === 'lane' || u.ai === 'wild')) d *= 1 + S.horde / 100; if (S.undead && (u.def.race === 'skeleton' || u.def.race === 'zombie')) d *= 1 + S.undead / 100; if (S.night && this.has.night && this.day < .5) d *= 1 + S.night / 100 }
     }
     if (Z) { if (magic && u.buff.cloak > 0) d *= .5; if (magic && src?.kit && this.fires(u, 'teri')) d *= .5; if (u.hp < u.max * .35 && this.owns(u, 'bardosh')) d *= .7; if (src && !src.fort && Math.hypot(src.x - u.x, src.z - u.z) < 3.2 && this.owns(u, 'nur')) d *= .85 }
+    if (u.trait === 'stone' ? u.act === 'idle' : u.trait === 'grit' && u.hp < u.max * .4) d *= u.trait === 'stone' ? .65 : .5; else if (u.trait === 'ward' && (magic || !src)) d *= .55; else if (u.trait === 'mend') u.last = this.time
     if (u.buff.guard > 0) d *= .4; if (u.trait === 'line' && this.units.some(e => e !== u && e.team === u.team && e.dead < 0 && !e.fort && Math.hypot(e.x - u.x, e.z - u.z) < 1.7)) d *= .75
     if (V?.dodge && by !== null && this.r() * 100 < V.dodge) { this.emit('miss', u, .6, undefined, { by: u.player }); return }
     if (src && S && src.kit) {
-      if (!crit && S.crit && this.r() * 100 < S.crit) { crit = true; d *= 2 + (S.critx ?? 0) / 100 } if (push && !u.fort) { if (S.frost) { u.chill = u.slow > 0 ? Math.min(u.chill, 1 - S.frost / 100) : 1 - S.frost / 100; u.slow = Math.max(u.slow, 1.2) } if (S.burn) { u.burn = src.dmg * S.burn / 100; u.burnT = 3; u.burnBy = src } if (S.bolt && this.r() * 100 < S.bolt) this.leap(u, src, d * .6, 3) }
+      if (!crit && S.crit && this.basic && this.r() * 100 < S.crit) { crit = true; d *= 2 + (S.critx ?? 0) / 100; if (this.owns(src, 'qaytim')) src.kit.cd = src.kit.cd.map(x => Math.max(0, x - .7)) } if (push && !u.fort) { if (S.frost) { u.chill = u.slow > 0 ? Math.min(u.chill, 1 - S.frost / 100) : 1 - S.frost / 100; u.slow = Math.max(u.slow, 1.2) } if (S.burn) { u.burn = src.dmg * S.burn / 100; u.burnT = 3; u.burnBy = src } if (S.bolt && this.r() * 100 < S.bolt) this.leap(u, src, d * .6, 3) }
     } else if (P) {
       if (!crit && this.r() < .08 + .12 * this.pow(P, 'luck') + (P.st.crit ?? 0) / 100) { crit = true; d *= 2 + (P.st.critx ?? 0) / 100; this.step1(P, 'crit') }
       if (this.pow(P, 'frost')) { u.chill = u.slow > 0 ? Math.min(u.chill, .5) : .5; u.slow = Math.max(u.slow, 1) }
@@ -775,28 +787,31 @@ export class Sim {
       if (this.pow(P, 'bolt') && P.chain === 3 && push > 1) this.leap(u, src, d * .5, 1 + this.pow(P, 'bolt'))
     }
     if (src && push > .1 && !u.fort && (!Z || push > 3)) { const x = u.x - src.x, z = u.z - src.z, l = Math.hypot(x, z) || 1, k = push * (u.boss ? .12 : 1) / Math.max(.7, u.def.body.width * (.84 + 1.4 * (charModel(u.def)?.m.wide ?? .114))); u.kx += x / l * k; u.kz += z / l * k }
-    if (by !== null) d *= 1 - Math.min(Z ? 75 : V ? 80 : 90, magic ? u.def.stats.resist + (V?.resist ?? 0) : u.def.stats.armor + (V?.armor ?? 0) - (u.thin > 0 ? 14 : 0)) / 100
+    if (by !== null) d *= 1 - Math.min(Z ? 75 : V ? 80 : 90, this.ward(u, !!magic)) / 100
+    if (Z && by !== null) { d = this.magic.take(u, d, src, this.basic); if (d <= 0) return }
     if (S?.steal && src!.dead < 0 && !(Z && magic)) src!.hp = Math.min(src!.max, src!.hp + Math.min(d, u.hp) * S.steal / 100)
     if (V?.thorns && src && src.team !== u.team && src.dead < 0 && !src.fort) this.sear(src, d * V.thorns / 100, u)
     if (Z && src && src.team !== u.team) {
-      if (src.kit && u.kit) src.kit.dealt += Math.min(d, u.hp); if (src.dead < 0) { const q = Math.min(d, u.hp) * ((src.buff.lust > 0 ? .6 : 0) + (magic && !this.basic && this.owns(src, 'donolik') ? .15 : 0)); if (q) src.hp = Math.min(src.max, src.hp + q) }
+      if (src.kit && u.kit) src.kit.dealt += Math.min(d, u.hp); if (src.dead < 0) { const q = Math.min(d, u.hp) * ((src.buff.lust > 0 ? .6 : 0) + (magic && !this.basic && this.owns(src, 'donolik') ? .15 : 0)); if (magic && !this.basic && !u.fort && this.owns(src, 'yalov')) { u.burn = Math.max(u.burnT > 0 ? u.burn : 0, 6 + src.kit!.rank * 1.2); u.burnT = 3; u.burnBy = src } if (q) src.hp = Math.min(src.max, src.hp + q) }
       if (u.buff.mirror > 0 && !src.fort) this.sear(src, d, u); if (u.buff.shock > 0 && this.basic && !src.fort && src.dead < 0 && this.r() < .35) { this.fx.push({ type: 'bolt', x: u.x, y: u.y + .6, z: u.z, x2: src.x, y2: src.y + .5, z2: src.z }); this.sear(src, 30 + u.dmg * .6, u); this.basic = false; this.leap(src, u, 20 + u.dmg * .4, 2) }
     }
     if (u.trait === 'plate') d = Math.min(d, u.max * .12)
-    if (src && src.dead < 0) { const q = Math.min(d, u.hp) * ((src.trait === 'blood' ? .25 : 0) + (src.buff.rage > 0 ? .2 : 0)); if (q) src.hp = Math.min(src.max, src.hp + q); if (u.trait === 'thorn' && src.team !== u.team && !src.fort) this.sear(src, d * .25, u); if (src.trait === 'heavy' && push > 0) for (const e of this.near2(src, 1.2, u)) if (e !== u) this.sear(e, d * .4, src) }
+    if (src && src.dead < 0) { const q = Math.min(d, u.hp) * ((src.trait === 'blood' ? .25 : 0) + (src.buff.rage > 0 ? .2 : 0)); if (q) src.hp = Math.min(src.max, src.hp + q); if (src.team !== u.team && !src.fort && Math.hypot(src.x - u.x, src.z - u.z) < 2.4) { if (u.trait === 'rime') { src.chill = src.slow > 0 ? Math.min(src.chill, .6) : .6; src.slow = Math.max(src.slow, 1.5) } else if (u.trait === 'venom') { src.burn = Math.max(src.burnT > 0 ? src.burn : 0, u.dmg * .25); src.burnT = 3; src.burnBy = u } } if (u.trait === 'thorn' && src.team !== u.team && !src.fort) this.sear(src, d * .25, u); if (src.trait === 'heavy' && push > 0) for (const e of this.near2(src, 1.2, u)) if (e !== u) this.sear(e, d * .4, src) }
     u.hp -= d; u.flash = .8; this.emit('hit', u, .5, undefined, { n: Math.max(1, Math.round(d)), crit, r: src ? Math.atan2(u.x - src.x, u.z - src.z) : 0, by: src ? src.player : -1, s: u.player >= 0 ? 1 : 0 })
     if (u.hp <= 0) this.fall(u, by, src)
   }
   /** Kuyish, olov doirasi va tikan zarari: krit va itarishsiz. */
-  private sear(u: Unit, d: number, src: Unit | null) { if (u.dead >= 0 || d <= 0 || u.dash > 0) return; u.hp -= d; u.flash = Math.max(u.flash, .3); this.emit('burn', u, .5, undefined, { n: Math.max(1, Math.round(d)), by: src ? src.player : -1 }); if (u.hp <= 0) this.fall(u, src ? src.team : null, src) }
+  sear(u: Unit, d: number, src: Unit | null) { if (u.dead >= 0 || d <= 0 || u.dash > 0) return; u.hp -= d; u.flash = Math.max(u.flash, .3); this.emit('burn', u, .5, undefined, { n: Math.max(1, Math.round(d)), by: src ? src.player : -1 }); if (u.hp <= 0) this.fall(u, src ? src.team : null, src) }
   private fall(u: Unit, by: 0 | 1 | 2 | null, src: Unit | null) {
+    if (u.kit && u.buff.reborn > 0) { u.buff.reborn = 0; u.hp = Math.round(u.max * .5); u.safe = .6; u.stun = u.burnT = 0; this.emit('level', u, .2, '#ffe66b', { by: u.player }); for (const e of this.near2(u, 2.6)) this.hurt(e, 60 + u.kit.rank * 8, u.team, u, false, 0, true); this.emit('nova', u, .1, '#ffe66b', { s: 2.6, by: u.player }); return }
     if (u.kit && u.kit.soul > 0) { u.kit.soul = 0; u.hp = u.max; u.kit.mp = u.kit.mmax; u.safe = 2; u.stun = 1.2; u.burnT = 0; this.emit('level', u, .2, undefined, { by: u.player }); this.emit('curse', u, .4, '#ffd98a', { by: -1 }); return }
     if (this.lanes && by !== null && this.fires(u, 'oxirgi')) { u.hp = Math.round(u.max * .35); u.safe = 1; u.stun = u.burnT = 0; this.emit('level', u, .2, '#ffd98a', { by: u.player }); return }
     if (u.trait === 'rise' && !u.risen && by !== null && !this.opt.stress) { u.risen = true; u.hp = Math.max(1, Math.round(u.max * .35)); u.safe = .5; u.busy = .5; u.burnT = 0; this.emit('curse', u, .4, undefined, { by: -1 }); return }
     if (u.trait === 'burst') { const p = { x: u.x, y: u.y, z: u.z }; this.fx.push({ type: 'warn', ...p, s: 1.4, t: .45 }); this.wait(.45, () => { this.emit('boom', p, .3, '#9ad06a'); for (const e of this.near2(u, 1.4, p)) this.hurt(e, u.dmg * 1.6, u.team, u, false, 5, true) }) } else if (u.trait === 'offer') for (const e of this.units) if (e.team === u.team && e !== u && e.dead < 0 && !e.fort && Math.hypot(e.x - u.x, e.z - u.z) < 3) { e.hp = Math.min(e.max, e.hp + e.max * .3); this.emit('heal', e, .2, undefined, { by: -1, s: .7 }) }
+    if (src && src.dead < 0 && src.team !== u.team) { if (src.trait === 'feast') src.hp = Math.min(src.max, src.hp + src.max * .2); else if (src.trait === 'grow' && src.row < 10) { src.row++; const q = src.max * .04; src.max += q; src.hp += q } }
     const P = src && this.players[src.player]
     u.hp = 0; u.dead = 0; u.act = 'die'; u.t = 0; this.emit('die', u, .3, u.def.colors.main, { s: u.boss || u.fort ? 2 : 1, by: src ? src.player : -1, r: src ? Math.atan2(u.x - src.x, u.z - src.z) : 0, n: P ? P.combo + 1 : 0 }); if (P && u.team !== src!.team) { P.combo++; P.comboT = 3; this.step1(P, 'kills'); P.best = Math.max(P.best, P.combo); if (this.pow(P, 'drain')) src!.hp = Math.min(src!.max, src!.hp + src!.max * .02 * this.pow(P, 'drain')) } if (by === 0 || by === 1) if (!this.lanes || (u.kit && u.team !== by)) this.score[by]++
-    if (this.lanes) return this.spoils(u, src)
+    if (this.lanes) { this.magic.slain(u, src); return this.spoils(u, src) }
     if (u.team === 1) { this.kills++; if (this.gun) this.gun.kills++; if (this.has.gold) this.gold += Math.round(n(this.has.gold, 'kill') * u.def.stats.bounty * (u.boss ? 4 : u.elite ? 6 : 1)); this.drop(u) }
     if (this.has.shop && by !== null && u.team !== by) { const k = n(this.has.shop, 'kill') * u.def.stats.bounty * (u.boss ? 8 : u.elite ? 4 : 1); if (this.has.gold) this.gold += Math.round(k * .35); else for (const p of this.players) if (p.side === by) this.earn(p, Math.max(1, p === P ? k * (src!.trait === 'loot' ? 1.5 : 1) : k * .5)) }
     this.gone(u)
@@ -836,11 +851,11 @@ export class Sim {
     } else { this.emit('shoot', p); this.shots.push({ size: 1.8, kind: at, x: p.x + Math.sin(a) * .3, y, z: p.z + Math.cos(a) * .3, target: best, tx: best.x, ty: best.y + .4, tz: best.z, speed: at === 'cannon' ? 6 : 10, dmg: s.damage, team: 0, dead: false, magic: isMagic(at), splash: T.splash, chill: 1 - T.slow / 100, tower: t }) }
   }
   private fly(s: Shot, dt: number) {
-    const aimed = s.team === 1 && s.target?.player >= 0 // o‘yinchi o‘qdan qochib qutula oladi
+    const aimed = s.team === 1 && s.target?.player >= 0 && !this.lanes // o‘yinchi o‘qdan qochib qutula oladi
     if (s.target.dead < 0 && !aimed) { s.tx = s.target.x; s.ty = s.target.y + .4; s.tz = s.target.z }
     const dx = s.tx - s.x, dy = s.ty - s.y, dz = s.tz - s.z, d = Math.hypot(dx, dy, dz), k = s.speed * dt
     if (d > k) { s.x += dx / d * k; s.y += dy / d * k; s.z += dz / d * k; return }
-    s.dead = true; this.gun = s.tower ?? null
+    s.dead = true; this.gun = s.tower ?? null; if (s.done) { if (s.kind === 'cannon') this.emit('boom', { x: s.tx, y: s.ty, z: s.tz }); return s.done() }
     if (s.kind === 'cannon') { this.emit('boom', { x: s.tx, y: s.ty, z: s.tz }); for (const u of this.units) if (u.team !== s.team && u.dead < 0 && Math.hypot(u.x - s.tx, u.z - s.tz) < (s.splash ?? 1.15)) this.hurt(u, s.dmg, s.team, s.from ?? null, false, s.from ? 4 : 0, false) }
     else if (s.target.dead < 0 && (!aimed || Math.hypot(s.target.x - s.tx, s.target.z - s.tz) < .55)) { if (s.kind === 'ice') { s.target.slow = 1.6; s.target.chill = s.chill ?? .5 } if (this.lanes && s.basic && s.from) this.blow(s.from, s.target, s.dmg, 2); else this.hurt(s.target, s.dmg, s.team, s.from ?? null, false, s.from ? 2 : 0, s.from ? undefined : s.magic) }
     this.gun = null

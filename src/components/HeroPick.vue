@@ -2,19 +2,20 @@
 /** Qahramon tanlash: chapda tanlangan qahramonning butun bo‘yi, o‘ngda hamma yuzlar va uning mahoratlari. */
 import { Dices, X } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ISTATS, SKILLS, skillOf, type IStat } from '../domain/items'
+import { SKILLS, skillOf } from '../domain/items'
 import { isRanged } from '../domain/characters'
 import { kitOf, MAINS, type Main } from '../domain/kit'
 import { CLANS } from '../domain/launch'
+import { skillText } from '../domain/spells'
 import { TRAITS, traitOf } from '../domain/traits'
 import type { CharacterDef } from '../domain/types'
 import { characterThumb } from '../engine/thumbs'
 import GIcon, { type IconId } from './GIcon.vue'
+import SkillIcon from './SkillIcon.vue'
 import UiButton from './UiButton.vue'
 const p = defineProps<{ heroes: CharacterDef[]; first: string; lanes: boolean; /** Yashirinishda jang mahoratlari yo‘q */ seek: boolean; side: 0 | 1; /** Jangga qolgan vaqt */ left: number; busy: boolean }>(), emit = defineEmits<{ pick: [id: string]; leave: [] }>()
 const id = ref(p.heroes.some(c => c.id === p.first) ? p.first : p.heroes[0]?.id ?? ''), who = computed(() => p.heroes.find(c => c.id === id.value)!)
-const gives = (st: Partial<Record<IStat, number>>) => 'Doim: ' + Object.entries(st).map(([k, v]) => `${ISTATS[k as IStat].name.toLowerCase()} +${v}${ISTATS[k as IStat].unit}`).join(', ')
-const rows = computed(() => p.seek ? [] : p.lanes ? kitOf(who.value).skills.map(k => ({ icon: (k.id ?? Object.keys(k.st!)[0]) as IconId, name: k.name, text: k.id ? SKILLS[k.id].text : gives(k.st!) })) : [{ icon: 'skill' as IconId, ...TRAITS[traitOf(who.value)] }, { icon: skillOf(who.value) as IconId, ...SKILLS[skillOf(who.value)] }])
+const rows = computed(() => p.seek ? [] : p.lanes ? kitOf(who.value).skills.map((k, i) => ({ k, icon: 'skill' as IconId, name: k.name, text: (k.pass ? 'Doim: ' : i === 3 ? '6-darajadan. ' : '') + skillText(k) })) : [{ k: undefined, icon: 'skill' as IconId, ...TRAITS[traitOf(who.value)] }, { k: undefined, icon: skillOf(who.value) as IconId, ...SKILLS[skillOf(who.value)] }])
 /** Uch yo‘lda yuzlar asosiy xususiyati bo‘yicha uch guruhda turadi, boshqa o‘yinlarda bitta ro‘yxat. */
 const HUE: Record<Main, string> = { kuch: '#ee8a6a', chaqqon: '#a9d36e', aql: '#8fc0f0' }
 const groups = computed(() => p.lanes ? (Object.keys(MAINS) as Main[]).map(m => ({ m, name: MAINS[m].name, L: p.heroes.filter(c => kitOf(c).main === m) })).filter(g => g.L.length) : [{ m: null, name: '', L: p.heroes }])
@@ -34,9 +35,9 @@ defineExpose({ done: () => emit('pick', id.value) })
       </section>
       <!-- O‘ngda: yuzlar, mahoratlar, tanlash -->
       <div class="bar min-h-0 space-y-2 overflow-y-auto p-0.75 wide:col-start-2 wide:row-start-1 wide:pb-46 short:grid short:grid-cols-[repeat(auto-fill,minmax(48px,1fr))] short:content-start short:gap-1.5 short:space-y-0 short:pb-34 lg:space-y-4" ><div v-for="g in groups" :key="g.name" class="short:contents"><h3 v-if="g.m" class="mb-1 text-[14px] leading-none short:hidden lg:mb-1.5 lg:text-[16px]" :style="{ color: HUE[g.m] }">{{ g.name }}</h3>
-        <ul class="grid short:contents grid-cols-[repeat(auto-fill,minmax(54px,1fr))] gap-1.5 lg:grid-cols-[repeat(auto-fill,minmax(88px,1fr))] lg:gap-2"><li v-for="c in g.L" :key="c.id"><button type="button" :aria-pressed="id === c.id" :aria-label="c.name" :title="c.name" class="yuz block aspect-square w-full overflow-hidden rounded-xl" @click="id = c.id" @dblclick="emit('pick', c.id)"><img :src="characterThumb(c, 'face')" alt="" class="size-full object-cover" draggable="false"></button></li></ul></div></div>
+        <ul class="grid short:contents grid-cols-[repeat(auto-fill,minmax(54px,1fr))] gap-1.5 lg:grid-cols-[repeat(auto-fill,minmax(80px,1fr))] lg:gap-2"><li v-for="c in g.L" :key="c.id"><button type="button" :aria-pressed="id === c.id" :aria-label="c.name" :title="c.name" class="yuz block aspect-square w-full overflow-hidden rounded-xl" @click="id = c.id" @dblclick="emit('pick', c.id)"><img :src="characterThumb(c, 'face')" alt="" class="size-full object-cover" draggable="false"></button></li></ul></div></div>
       <div class="flex flex-col gap-2 wide:col-start-2 wide:row-start-1 wide:self-end wide:bg-table wide:pt-3 lg:gap-3">
-        <div v-if="rows.length"><div class="grid gap-1.5" :class="rows.length > 2 ? 'grid-cols-4' : 'grid-cols-2'" role="group" aria-label="Mahoratlar"><button v-for="(r, i) in rows" :key="r.name" type="button" :aria-pressed="spot === i" class="flex min-w-0 items-center gap-2 rounded-xl px-2 py-1.5 text-left text-[13px] leading-tight thin:flex-col thin:gap-1 thin:px-1 thin:text-center thin:text-[11.5px] lg:text-[15px]" :class="spot === i ? 'bg-well-2' : 'bg-edge/50 hover:bg-well-2'" @click="spot = i" @pointerenter="$event.pointerType === 'mouse' && (spot = i)"><GIcon :i="r.icon" :size="24" class="shrink-0" /><b class="line-clamp-2 min-w-0 font-semibold">{{ r.name }}</b></button></div>
+        <div v-if="rows.length"><div class="grid gap-1.5" :class="rows.length > 2 ? 'grid-cols-4' : 'grid-cols-2'" role="group" aria-label="Mahoratlar"><button v-for="(r, i) in rows" :key="r.name" type="button" :aria-pressed="spot === i" class="flex min-w-0 items-center gap-2 rounded-xl px-2 py-1.5 text-left text-[13px] leading-tight thin:flex-col thin:gap-1 thin:px-1 thin:text-center thin:text-[11.5px] lg:text-[15px]" :class="spot === i ? 'bg-well-2' : 'bg-edge/50 hover:bg-well-2'" @click="spot = i" @pointerenter="$event.pointerType === 'mouse' && (spot = i)"><SkillIcon v-if="r.k" :k="r.k" :size="30" tile class="size-9! overflow-hidden rounded-lg lg:size-13!" /><GIcon v-else :i="r.icon" :size="24" class="shrink-0" /><b class="line-clamp-2 min-w-0 font-semibold">{{ r.name }}</b></button></div>
           <p class="mt-1.5 line-clamp-2 h-9 text-[13.5px] leading-tight text-soft lg:h-11 lg:text-[16px]">{{ rows[spot]?.text }}</p></div>
         <div class="flex gap-2"><UiButton :icon="Dices" label="Tasodifiy" @click="any" /><UiButton kind="play" class="min-w-0 flex-1" :disabled="busy" @click="emit('pick', id)">{{ busy ? 'Yuklanmoqda…' : 'Tanlash' }}</UiButton></div>
       </div>

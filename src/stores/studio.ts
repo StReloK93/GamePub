@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, reactive, ref, watch } from 'vue'
 import { fillAsset, newAsset, plainAssets, starterAssets } from '../domain/assets'
-import { block, BLOCKS, find, gameFrom, problems, TEMPLATES, type Template } from '../domain/blocks'
+import { block, BLOCKS, find, gameFrom, problems, TEMPLATES, type Template, LIGHT, SHADE } from '../domain/blocks'
 import { fillChar, plainCharacters, starterCharacters } from '../domain/characters'
 import { firstMode, launch, modesOf, versus, type ModeId, type Pick } from '../domain/launch'
 import { TUNES, tuneChar } from '../domain/traits'
@@ -21,7 +21,7 @@ const OLD_LANE: Record<string, string> = { 'y-tigh': '["Yo‘lbars tishi",90,{"d
 export type View = 'games' | 'characters' | 'assets' | 'map' | 'items' | 'rules' | 'play'
 export interface Best { stars: number; time: number; kills: number; diff?: number }
 /** Saqlangan ish bosqichi va uch yo‘l kartasining oldingi (o‘zgartirilmagan) nusxalari */
-const LANES_LOOK = 18, LANES_MAPS = new Set(['1quld6c'])
+const LANES_LOOK = 19, LANES_MAPS = new Set(['1quld6c', 'h101bk'])
 interface Saved { v: 1; look?: number; characters: CharacterDef[]; assets: AssetDef[]; items: ItemDef[]; games: Game[]; current: string; /** O‘yinlarning eng yaxshi natijasi */ records?: Record<string, Best>; /** Har kartada oxirgi tanlangan rejim, qiyinlik va qahramon */ picks?: Record<string, Pick>; settings: { quality: Quality; /** Kompyuterda sichqoncha o‘yin ichida ushlab turiladi */ lock?: boolean; fps: boolean; sound: number; music: number; name: string; /** O‘yin tezligi va boshqaruv maslahati necha marta ko‘rsatilgani */ speed?: number; /** Kichik xarita ko‘rinsinmi */ mini?: boolean; /** Qahramon jostik (klaviatura) bilanmi yoki bosilgan joyga yuradimi */ control?: 'stick' | 'tap'; tips?: number; /** Jiddiy anime, jamoa halqasi, jon chiziqlari: berilmagan bo‘lsa yoqilgan */ anime?: boolean; rings?: boolean; bars?: boolean } }
 /** Ochiq o‘yindagi o‘rin: qahramon, dushman, minora va hokazo. */
 export interface Role { block: Block; k: string; many: boolean; name: string }
@@ -133,6 +133,11 @@ function upgrade(d: Saved): Saved {
   if ((d.look ?? 0) < 16) for (const g of d.games) { const b = find(g, 'lanes'); if (b?.p.first === 8) b.p.first = 60 }
   // Yig‘ma buyumlarga o‘z xususiyati qo‘shildi. Odam o‘zi tanlagan tugmali ta’sir saqlanadi
   if ((d.look ?? 0) < 17) for (const g of d.games) if (find(g, 'lanes')) for (const i of g.items ?? []) { const n = SHOPS.yol.items.find(q => q.id === i.id); if (n && !i.act && !i.prop) { if (n.act) i.act = n.act; if (n.prop) i.prop = n.prop } }
+  // Yangi qahramonlar va buyumlar: odamning o‘zi qo‘shgan va o‘zgartirganlari joyida qoladi
+  if ((d.look ?? 0) < 19) {
+    const more = (L: CharacterDef[]) => { for (const c of f.characters) if (!L.some(x => x.id === c.id)) L.push(clone(c)) }; more(d.characters)
+    for (const g of d.games) { const b = find(g, 'lanes'); if (!b) continue; more(g.characters); for (const i of SHOPS.yol.items) { const q = g.items.find(x => x.id === i.id); if (!q) g.items.push(clone(i)); else if (q.group === 'ogir' && i.group === 'hiyla') q.group = 'hiyla' } const was = (k: string, L: string[]) => JSON.stringify(b.p[k]) === JSON.stringify(L); if (was('blue', ['knight', 'archer', 'malika', 'ronin', 'dehqon'])) b.p.blue = [...LIGHT]; if (was('red', ['orc', 'mage', 'pirate', 'robot', 'bori'])) b.p.red = [...SHADE] }
+  }
   // Uch yo‘l kartasi yangilandi. Odam o‘zgartirgan karta “(eski)” nomi bilan saqlanadi
   if ((d.look ?? 0) < LANES_LOOK) {
     const now = f.games[TEMPLATES.findIndex(x => x.id === 'lanes')], kept: Game[] = []; for (const g of d.games) if (find(g, 'lanes') && !g.old && g.name === now.name) { const k = mapSum(g.map); if ((d.look ?? 0) >= 15 && !LANES_MAPS.has(k)) kept.push({ ...clone(g), id: uid(), name: g.name + ' (eski)', old: true }); g.map = clone(now.map) }

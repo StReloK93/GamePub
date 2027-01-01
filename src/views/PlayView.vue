@@ -25,9 +25,11 @@ import { TRAITS, traitOf } from '../domain/traits'
 import { advise, POTION, QUESTS, quote, SKILLS, skillOf, TRICKS, trickOf, type Quest, type ShopTab, type TrickId, type UseId } from '../domain/items'
 import { itemPicture } from '../engine/pictures'
 import { DASH_CD, POWERS, type PowerId } from '../domain/powers'
-import { AIMS, AREA, FAR, Sim, SPOT, type AimId, type Cmd, type Fx, type Tower } from '../domain/sim'
+import { aimed } from '../domain/spells'
+import { AIMS, Sim, type AimId, type Cmd, type Fx, type Tower } from '../domain/sim'
 import type { AssetDef, CharacterDef } from '../domain/types'
-import { kitOf, RUNES, type RuneId } from '../domain/kit'
+import { kitOf, RUNES, type RuneId, type KitSkill } from '../domain/kit'
+import SkillIcon from '../components/SkillIcon.vue'
 import { isRanged } from '../domain/characters'
 import { pickPoint, Walker } from '../domain/walk'
 import { clone } from '../domain/util'
@@ -136,17 +138,17 @@ const panel = ref<InstanceType<typeof LanesHud>>(), store = ref<InstanceType<typ
 const lanes = computed(() => !!sim.value?.lanes), pc = computed(() => lanes.value && wideMap), fine = matchMedia('(any-pointer: fine)').matches, mouse = computed(() => pc.value && fine), tapM = computed(() => mouse.value || s.control === 'tap'), aiming = ref(-1), freeCam = ref(false), whither = ref(false), KEYS = computed(() => tapM.value ? ['Q', 'W', 'E', 'R'] : ['Q', 'E', 'R', 'F']); let ptr = { x: 0, y: 0, on: false }
 /** Ekran chetidan surish: sichqoncha panel yoki tugma ustida bo‘lsa ham ishlaydi. */
 const edge = { x: 0, y: 0, on: false }, edgeMove = (e: PointerEvent) => { edge.x = e.clientX; edge.y = e.clientY; edge.on = e.pointerType === 'mouse' }, edgeOut = () => { edge.on = false }
-const skillAt = (i: number) => { const u = unit(); return u ? kitOf(u.def).skills[i] : undefined }, spotAt = (x: number, y: number) => { const r = stage.ray(x, y); return pickPoint(sim.value!.map, r.origin, r.direction) }
+const spellAt = (i: number) => { const u = unit(); return u?.kit ? sim.value!.magic.spell(u, i) : undefined }, skillAt = (i: number) => { const u = unit(); return u ? kitOf(u.def).skills[i] : undefined }, spotAt = (x: number, y: number) => { const r = stage.ray(x, y); return pickPoint(sim.value!.map, r.origin, r.direction) }
 /** Nega ishlamaganini aytadi: mana kammi, tayyor emasmi, uzoqmi. */
 function castNow(i: number, at?: { x: number; z: number }) {
   const u = unit(), h = u?.kit, k = skillAt(i); if (!u || !h || !k || u.dead >= 0) return; aiming.value = -1; if (scene) scene.aim = null
-  if (!k.id) return s.say(`${k.name} doim ishlab turadi`); if (!h.lv[i]) return s.say('Avval + tugmasi bilan o‘rganing'); if (h.cd[i] > 0) return play('no'); if (h.mp < k.mana) return s.say('Mana yetmaydi')
-  if (!act({ t: 'cast', i, ...(at && { x: at.x, z: at.z }) })) s.say(k.id === 'blink' ? 'U tomonda bo‘sh joy yo‘q' : k.id === 'sun' ? 'Hozir tirik raqib qahramon yo‘q' : 'Nishon uzoqda')
+  if (!k.spell) return s.say(`${k.name} doim ishlab turadi`); if (!h.lv[i]) return s.say('Avval + tugmasi bilan o‘rganing'); if (h.cd[i] > 0) return play('no'); if (h.mp < k.mana) return s.say('Mana yetmaydi')
+  if (!act({ t: 'cast', i, ...(at && { x: at.x, z: at.z }) })) s.say(k.spell?.aim === 'leap' ? 'U tomonda bo‘sh joy yo‘q' : k.spell?.aim === 'all' ? 'Hozir tirik raqib qahramon yo‘q' : 'Nishon uzoqda')
 }
 /** Kompyuterda: tugma bosilsa sichqoncha turgan joyga, paneldan bosilsa keyingi bosilgan joyga. */
 function castKey(i: number) { armedA.value = false; castNow(i, ptr.on ? spotAt(ptr.x, ptr.y) ?? undefined : undefined) }
-function castBtn(i: number) { const k = skillAt(i); if (pc.value && k?.id && unit()!.kit!.lv[i] && (FAR[k.id] || SPOT.has(k.id))) { aiming.value = aiming.value === i ? -1 : i; if (aiming.value < 0) scene!.aim = null; return } castNow(i) }
-function aimAt(i: number, dx: number, dy: number) { const u = unit(), k = skillAt(i); if (!u || !k?.id || !u.kit!.lv[i]) return; const R = FAR[k.id] ?? 5.5, q = Math.min(1, Math.hypot(dx, dy) / 62), l = Math.hypot(dx, dy) || 1, a = stage.yaw, X = dx / l, Y = -dy / l; scene!.aim = { x: u.x + (Math.cos(a) * X - Math.sin(a) * Y) * q * R, z: u.z + (-Math.sin(a) * X - Math.cos(a) * Y) * q * R, r: FAR[k.id] ? AREA[k.id] ?? 1.2 : .7, R } }
+function castBtn(i: number) { const sp = spellAt(i); if (pc.value && sp && unit()!.kit!.lv[i] && aimed(sp).on) { aiming.value = aiming.value === i ? -1 : i; if (aiming.value < 0) scene!.aim = null; return } castNow(i) }
+function aimAt(i: number, dx: number, dy: number) { const u = unit(), sp = spellAt(i); if (!u || !sp || !u.kit!.lv[i]) return; const A = aimed(sp), R = A.R || 4, q = Math.min(1, Math.hypot(dx, dy) / 62), l = Math.hypot(dx, dy) || 1, a = stage.yaw, X = dx / l, Y = -dy / l; scene!.aim = { x: u.x + (Math.cos(a) * X - Math.sin(a) * Y) * q * R, z: u.z + (-Math.sin(a) * X - Math.cos(a) * Y) * q * R, r: A.r, R } }
 function loose(i: number, fire: boolean) { const a = scene?.aim; if (scene) scene.aim = null; if (a && fire) castNow(i, a) }
 function learn(i: number) { if (act({ t: 'learn', i })) play('power') }
 /** Hujum buyrug‘i (A): keyingi chap bosish nishonni yoki yurib boriladigan joyni tanlaydi. raid – yo‘lda uchragan raqib bilan jang qilib boriladigan joy. */
@@ -193,10 +195,10 @@ function mark() {
 }
 const V = new THREE.Vector3()
 /** Mahorat ishlatgan qahramon tepasidagi yozuv: kim va nima ishlatgani darrov ko‘rinadi. Joyi har kadrda elementning o‘ziga yoziladi. */
-interface Call { key: number; id: number; icon: IconId; name: string; foe: boolean; until: number }
+interface Call { key: number; id: number; k: KitSkill; name: string; foe: boolean; until: number }
 const calls = shallowRef<Call[]>([]), callEl = new Map<number, HTMLElement>(); let callN = 0
 function shouts() {
-  const S = sim.value!, now = performance.now(); for (const f of S.fx) if (f.type === 'cast' && f.by !== me) { const u = S.units.find(e => e.id === f.id), k = u && kitOf(u.def).skills[f.i!]; if (!u || !k?.id || !S.shows(unit(), mine().side, u) || Math.hypot(u.x - stage.target.x, u.z - stage.target.z) > stage.size * 1.1) continue; calls.value = [...calls.value.filter(c => c.id !== u.id).slice(-5), { key: ++callN, id: u.id, icon: k.id as IconId, name: k.name, foe: u.team !== mine().side, until: now + 1500 + (f.t ?? 0) * 1000 }] }
+  const S = sim.value!, now = performance.now(); for (const f of S.fx) if (f.type === 'cast' && f.by !== me) { const u = S.units.find(e => e.id === f.id), k = u && kitOf(u.def).skills[f.i!]; if (!u || !k?.spell || !S.shows(unit(), mine().side, u) || Math.hypot(u.x - stage.target.x, u.z - stage.target.z) > stage.size * 1.1) continue; calls.value = [...calls.value.filter(c => c.id !== u.id).slice(-5), { key: ++callN, id: u.id, k, name: k.name, foe: u.team !== mine().side, until: now + 1500 + (f.t ?? 0) * 1000 }] }
   if (!calls.value.length) return; if (calls.value.some(c => c.until < now)) calls.value = calls.value.filter(c => c.until >= now)
   for (const c of calls.value) { const e = callEl.get(c.key), u = S.units.find(q => q.id === c.id); if (!e || !u) continue; V.set(u.x, u.y + 1.75, u.z).project(stage.camera); e.style.transform = `translate(${(V.x + 1) * stage.w / 2}px, ${(1 - V.y) * stage.h / 2}px) translate(-50%, -100%)` }
 }
@@ -253,7 +255,7 @@ function hold(x: number, y: number, first: boolean, left = false) {
   else if (!armed.value) holdAt = { x, y }
 }
 function hover(x: number, y: number) {
-  ptr = { x, y, on: true }; if (aiming.value >= 0) { const k = skillAt(aiming.value), p = spotAt(x, y); if (k?.id && p) scene!.aim = { x: p.x, z: p.z, r: FAR[k.id] ? AREA[k.id] ?? 1.2 : .7, R: FAR[k.id] ?? 5.5 } }
+  ptr = { x, y, on: true }; if (aiming.value >= 0) { const sp = spellAt(aiming.value), p = spotAt(x, y); if (sp && p) scene!.aim = { x: p.x, z: p.z, r: aimed(sp).r, R: aimed(sp).R } }
   if (armed.value) { cell.value = scene!.map.pick(sim.value!.map, stage.ray(x, y)); mark(); return }
   if (!unit()) return; const t = under(x, y); scene!.hover = t.foe?.id ?? -1; point(!!t.foe && (t.foe.team !== mine().side || armedA.value), t.item >= 0)
 }
@@ -403,7 +405,7 @@ const ok = computed(() => bench.res.filter(r => r.fps >= 45).at(-1)?.n ?? 0)
     <p v-if="s.data.settings.fps || s.stress" class="pointer-events-none absolute top-34 right-2 rounded-xl bg-glass px-2 py-1 text-sm tabular-nums lg:right-4">{{ hud.fps }} FPS, {{ s.stress ? STEPS[Math.min(bench.i, 3)] : hud.foes }} personaj</p>
     <span v-for="f in flies" :key="f.id" :ref="el => el && !(el as HTMLElement).dataset.go && ((el as HTMLElement).dataset.go = '1', land(el as Element, f))" class="pointer-events-none absolute z-5" :style="{ left: f.x + 'px', top: f.y + 'px' }"><GIcon :i="f.i" :size="30" /></span>
 
-    <div v-for="c in calls" v-show="!hud.result" :key="c.key" :ref="el => { if (el) callEl.set(c.key, el as HTMLElement); else callEl.delete(c.key) }" class="pointer-events-none absolute top-0 left-0 z-4" :style="{ transform: 'translate(-400px, 0)' }"><span class="tus flex items-center gap-1 rounded-lg px-2 py-1 text-[13px] leading-none font-semibold whitespace-nowrap lg:text-[15px]" :class="c.foe ? 'bg-[#a63a28]' : 'bg-[#2b5f86]/85'"><GIcon :i="c.icon" :size="17" class="text-white!" />{{ c.name }}</span></div>
+    <div v-for="c in calls" v-show="!hud.result" :key="c.key" :ref="el => { if (el) callEl.set(c.key, el as HTMLElement); else callEl.delete(c.key) }" class="pointer-events-none absolute top-0 left-0 z-4" :style="{ transform: 'translate(-400px, 0)' }"><span class="tus flex items-center gap-1 rounded-lg px-2 py-1 text-[13px] leading-none font-semibold whitespace-nowrap lg:text-[15px]" :class="c.foe ? 'bg-[#a63a28]' : 'bg-[#2b5f86]/85'"><SkillIcon :k="c.k" :size="19" />{{ c.name }}</span></div>
     <!-- Jon kam qolganda ekran cheti qizaradi -->
     <div v-if="hud.hpMax && hud.hp > 0 && hud.hp < hud.hpMax * .3 && !hud.result" class="xavf pointer-events-none absolute inset-0" aria-hidden="true" />
     <!-- Yashirinayotganda quvlovchi yaqinlashsa ekran cheti yurak urgandek qizaradi -->

@@ -54,6 +54,7 @@ Ranglar va detal egasi tanlagan ikki rasmdan olingan: “Yovvoyi tabiat” va �
 - Yangi model qo‘shish: `tools/modellar` (Python: numpy, scipy, scikit-image, meshoptimizer, xatlas, mediapipe, pillow). `specs.py` ga personaj yoki `props.py` ga buyum yoziladi, `dl.py` yuklaydi, `pose.py` bo‘g‘imlarni topadi, `chars.py`/`props.py` yengillashtiradi, `far.py` olomon turini qo‘shadi, `manifest.py` ro‘yxatni yangilaydi, `rasm.mjs` kichik rasmni chizadi. Skriptlardagi `/tmp/g`, `/tmp/m` yo‘llarini o‘zingiznikiga almashtiring.
 
 ## Ovozlar manbasi
+- Mahorat belgilari: game-icons.net (Lorc, Delapouite va boshqalar, https://game-icons.net), CC BY 3.0. Rangi o‘zgartirilgan (`src/engine/skillIcons.ts`). Bu yozuv ham Sozlamalarda turishi shart.
 - "Oculus Audio Pack 01" by Oculus VR, LLC (https://developers.meta.com/vr/downloads/package/oculus-audio-pack-1/), licensed under CC BY 4.0. Files renamed to the UCS naming convention; OGG previews transcoded from the original WAVs. Kesilgan, birlashtirilgan va MP3 ga o‘girilgan. Bu yozuv dasturda ham turishi shart (Sozlamalar, “Ovoz va modellar mualliflari”).
 - Bosh sahifa rasmi (`src/assets/manzara.webp`) va uch yo‘l jangi musiqasi (`public/sounds/mus-ertak.mp3`): ElevenLabs bilan yaratilgan.
 - Kenney “Impact Sounds” va “Interface Sounds”: CC0.

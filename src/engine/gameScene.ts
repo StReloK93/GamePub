@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { AssetDef, CharacterDef, Game } from '../domain/types'
 import type { Sim } from '../domain/sim'
+import type { El } from '../domain/spells'
 import { dressed, lookOf, starterAssets, STATES } from '../domain/assets'
 import { CONE, type Lamp } from '../domain/sim'
 import { ELITES } from '../domain/items'
@@ -56,7 +57,7 @@ export class GameScene {
   private fog?: Fog; private veil?: TeamFog; private shoal?: Shoal; private runeB?: Batch; /** Kuryer qush */ private birdB?: Batch; private bagB?: Batch; private hear = 0
   group = new THREE.Group(); map: MapScene
   private crowds = new Map<string, { b: CrowdBatch; h: number; r: number }>(); private towers = new Map<string, { m: Parts; body: Batch; head?: Batch }>()
-  private sh: Batch; private barBg: Batch; private bar: Batch; private shots: Record<string, Batch>; private bits: Bit[] = []; private bitB: Batch; private beams: { a: THREE.Vector3; b: THREE.Vector3; t: number }[] = []; private beamB: Batch; private gems: { m: Parts; b: Batch } | null = null
+  private sh: Batch; private barBg: Batch; private bar: Batch; private shots: Record<string, Batch>; private bits: Bit[] = []; private bitB: Batch; private beams: { a: THREE.Vector3; b: THREE.Vector3; t: number; c: string }[] = []; private beamB: Batch; private gems: { m: Parts; b: Batch } | null = null
   private ring: THREE.Mesh; cursor: THREE.Mesh; private max = stage.quality.hi ? 260 : 130
   private cage: Batch; private rings: Batch; private dials: Batch; private team: Batch; private crowdLine = 1; private glow: Batch; private build: Record<'wall' | 'fire', Batch>; private cone: THREE.Mesh
   constructor(private sim: Sim, private assets: Map<string, AssetDef>, private base?: AssetDef, private me: { player: number; side: number; sound: boolean } = { player: 0, side: 0, sound: false }) {
@@ -82,7 +83,7 @@ export class GameScene {
     const gem = new Geo(6).skin({ '#6fa7c0': 11, '#cfe3ea': 11 }); gem.loft([{ y: -.09, rx: .002, c: '#6fa7c0' }, { y: 0, rx: .062, c: '#cfe3ea' }, { y: .11, rx: .002, c: '#6fa7c0' }], { seg: 5, flat: true }); this.xp = new Batch(this.group, gem.build(), propMaterial(), 64, false)
     const ht = new Geo(10).skin({ '#8f1f1f': 9 }); for (const q of [-1, 1]) ht.at(q * .05, .05, 0, () => ht.ball(0, 0, 0, .075, .075, .055, '#8f1f1f'), 0, 0, 0); ht.at(0, .03, 0, () => ht.loft([{ y: -.15, rx: .004, c: '#8f1f1f' }, { y: 0, rx: .115, rz: .05, c: '#8f1f1f' }]), 0); this.heart = new Batch(this.group, ht.build(), propMaterial(), 8)
     const bl = new Geo(6).skin({ '#dfe8ec': 4, '#e8b93c': 4 }); bl.at(0, 0, 0, () => { bl.loft([{ y: -.05, rx: .02, rz: .07, c: '#dfe8ec' }, { y: .2, rx: .02, rz: .075, c: '#dfe8ec' }, { y: .36, rx: .002, rz: .002, c: '#dfe8ec' }], { seg: 4, flat: true }); bl.box(0, -.07, 0, .05, .04, .2, '#e8b93c'); bl.rod(.022, -.2, -.08, '#7a4e30', 5) }, Math.PI / 2); this.blade = new Batch(this.group, bl.build(), propMaterial(), 8)
-    this.beamB = new Batch(this.group, new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: '#fff3a0' }), 24, false)
+    this.beamB = new Batch(this.group, new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), 24, false)
     this.ring = new THREE.Mesh(new THREE.RingGeometry(.98, 1, 96).rotateX(-Math.PI / 2), flat('#ffffff', { opacity: .9 })); this.ring.visible = false; this.ring.renderOrder = 4
     this.cursor = new THREE.Mesh(new THREE.PlaneGeometry(.96, .96, 5, 5).rotateX(-Math.PI / 2), flat('#ffffff', { opacity: .5, depthTest: true, depthWrite: false })); this.cursor.visible = false; this.cursor.renderOrder = 2; this.group.add(this.ring, this.cursor)
     const all = [...assets.values(), ...starterAssets()], prop = (f: (a: AssetDef) => boolean) => { const p = propParts(all.find(f)!, q.hi).body; return new Batch(this.group, p.geo, p.mat, 16).rim() }
@@ -124,6 +125,12 @@ export class GameScene {
     this.pads.begin(); if (this.showFree) for (let c = 0; c < m.w * m.h; c++) if (this.sim.canBuild(c)) { const x = c % m.w + .5, z = ((c / m.w) | 0) + .5; this.pads.lay(x, R.at(x, z) + .05, z, R.slope(x, z, .4), 0, 1) } this.pads.end()
   }
   private jolt(stop: number, shake: number) { this.stop = Math.max(this.stop, stop); this.shake = Math.max(this.shake, shake) }
+  /** Mahorat maydoni: halqa va kuchiga xos zarralar (olov ko‘tariladi, muz sochiladi, zulmat aylanadi). */
+  private field(x: number, y: number, z: number, r: number, el: El, color: string) {
+    this.waves.push({ x, y, z, s: r * 1.12, t: 0, c: color }); const C = new THREE.Color(color), up = el === 'fire' || el === 'holy' || el === 'poison' || el === 'blood', turn = el === 'dark' || el === 'moon' || el === 'wind', n = Math.round(Math.min(26, 6 + r * 5) * (stage.quality.hi ? 1 : .55)), dim = C.clone().multiplyScalar(.55)
+    for (let i = 0; i < n && this.bits.length < this.max; i++) { const a = Math.random() * 6.283, q = r * Math.sqrt(Math.random()), S = Math.sin(a), K = Math.cos(a), v = turn ? 2.2 : up ? .25 : 1.5 + Math.random()
+      this.bits.push({ x: x + S * q, y: y + .1, z: z + K * q, vx: turn ? K * v : S * v, vy: up ? 1.4 + Math.random() * 1.8 : el === 'earth' ? 2.4 + Math.random() * 2 : .8 + Math.random() * 1.2, vz: turn ? -S * v : K * v, t: 0, life: .42 + Math.random() * .3, s: (el === 'earth' ? .1 : .06) + Math.random() * .05, c: i % 3 ? C : dim, g: up ? -.5 : turn ? 0 : 9 }) }
+  }
   private burst(x: number, y: number, z: number, c: string, n: number, v: number, s: number, g = 9, dir?: number) {
     const col = new THREE.Color(c); for (let i = 0; i < n && this.bits.length < this.max; i++) { const a = dir === undefined ? Math.random() * 6.28 : Math.PI / 2 - dir + (Math.random() - .5) * 1.5, k = v * (.4 + Math.random() * .6); this.bits.push({ x, y, z, vx: Math.cos(a) * k, vy: k * (.6 + Math.random()), vz: Math.sin(a) * k, t: 0, life: .35 + Math.random() * .35, s: s * (.6 + Math.random() * .7), c: col, g }) }
   }
@@ -158,7 +165,9 @@ export class GameScene {
     const ring = (x: number, y: number, z: number, k: number, c: THREE.Color) => this.rings.color(this.rings.lay(x, y, z, R.slope(x, z, .3), 0, k), c), shade = (x: number, z: number, r: number) => { if (soft) this.sh.lay(x + .03, R.at(x + .03, z) + .03, z, R.slope(x, z, .25), 0, r) }
     for (const f of s.fx.splice(0)) {
       if (this.me.sound) playFx(f.type, Math.hypot(f.x - stage.target.x, f.z - stage.target.z))
-      if (f.type === 'bolt') { this.beams.push({ a: new THREE.Vector3(f.x, f.y, f.z), b: new THREE.Vector3(f.x2, f.y2, f.z2), t: 0 }); continue }
+      if (f.type === 'bolt') { this.beams.push({ a: new THREE.Vector3(f.x, f.y, f.z), b: new THREE.Vector3(f.x2, f.y2, f.z2), t: 0, c: f.color ?? '#fff3a0' }); continue }
+      if (f.type === 'zone') { this.field(f.x, f.y, f.z, f.s, f.el, f.color); if (f.by === this.me.player) this.jolt(.012, .02); continue }
+      if (f.type === 'cone') { this.arcs.push({ x: f.x, y: f.y + .3, z: f.z, r: f.r, s: f.s, t: 0, full: false, c: f.color }); const C = HC.set(f.color).clone(); for (let i = 0; i < (stage.quality.hi ? 34 : 18) && this.bits.length < this.max; i++) { const a = f.r + (Math.random() - .5) * 1.5, v = f.s * (1.3 + Math.random() * 1.6); this.bits.push({ x: f.x, y: f.y + .55, z: f.z, vx: Math.sin(a) * v, vy: .3 + Math.random(), vz: Math.cos(a) * v, t: 0, life: .34 + Math.random() * .16, s: .07 + Math.random() * .05, c: C, g: 2 }) } continue }
       if (f.type === 'warn') { this.warns.push({ x: f.x, y: f.y, z: f.z, s: f.s, T: f.t, t: 0 }); continue }
       const c = f.color ?? COL[f.type], me = f.by === this.me.player, near = Math.hypot(f.x - stage.target.x, f.z - stage.target.z) < 7
       switch (f.type) {
@@ -210,7 +219,7 @@ export class GameScene {
       if (u.fort || (u.dead > 1.6 && !u.caught) || !seen(u.x, u.z)) continue
       if ((s.has.seek || s.has.dark || s.lanes) && u.player !== this.me.player && !s.shows(eye, this.me.side, u)) { if (eye && u.act === 'run' && !s.lanes) step = Math.max(step, 1 - Math.hypot(u.x - eye.x, u.z - eye.z) / 7); continue }
       if (s.lanes && u.kind === 2 && u.ai === 'lane') { this.cart(u, side, mine, bar); continue }
-      const c = s.lanes && u.team < 2 ? this.crowd(u.def, u.kit ? 2 : 1, u.team) : this.crowd(u.def), sink = u.dead > 1.1 ? (u.dead - 1.1) * .9 : 0, big = u.boss ? 1.75 : u.elite ? 1.24 : u.kit && s.lanes ? 1.3 : u.ai === 'champ' || u.kit ? 1.12 : u.ai === 'lane' ? .84 + u.super * .1 : s.lanes && u.ai === 'wild' ? [.74, .9, .96, 1.25][u.kind] : 1
+      const c = s.lanes && u.team < 2 ? this.crowd(u.def, u.kit ? 2 : 1, u.team) : this.crowd(u.def), sink = u.dead > 1.1 ? (u.dead - 1.1) * .9 : 0, big = u.boss ? 1.75 : u.elite ? 1.24 : u.kit && s.lanes ? u.buff.grow > 0 ? 1.62 : 1.3 : u.ai === 'champ' || u.kit ? 1.12 : u.ai === 'lane' ? .84 + u.super * .1 : s.lanes && u.ai === 'wild' ? [.74, .9, .96, 1.25][u.kind] : 1
       // Paydo bo‘lganda yerdan o‘sib chiqadi, zarba yeganda pachoqlanadi
       let age = this.born.get(u.id) ?? 0; if (age < 1) this.born.set(u.id, age = Math.min(1, age + dt * 3.2)); const pop = age < 1 ? 1 - (1 - age) ** 3 * Math.cos(age * 7) : 1
       let mv = this.moves.get(u.id); if (!mv) this.moves.set(u.id, mv = { act: u.act, row: 0, from: 0, k: 0 }); if (mv.act !== u.act) { mv.act = u.act; mv.from = mv.row; mv.k = 1 } mv.k = Math.max(0, mv.k - dt / (u.act === 'attack' || u.act === 'die' ? .08 : .17)); mv.row = frameRow(u.act as AnimId, Math.max(0, u.t))
@@ -223,7 +232,7 @@ export class GameScene {
       if (u.burnT > 0 && u.dead < 0 && Math.random() < dt * 9 && this.bits.length < this.max) this.burst(u.x, u.y + .3, u.z, '#ff8a2e', 1, .5, .06, -2.5)
       if (u.id === this.hover && u.dead < 0) ring(u.x, u.y + .05, u.z, 1.4 * big, HC.set(ST.rings ? '#ffffff' : '#ff3526'))
       if (u.dead < 0) shade(u.x, u.z, c.r * big)
-      if (s.lanes && u.dead < 0) { if (u.stun > 0) ring(u.x, u.y + c.h * big + .1, u.z, .8 + Math.sin(s.time * 14) * .12, HC.set('#ffe066')); if (u.buff.hide > 0) ring(u.x, u.y + .06, u.z, 1.7, HC.set('#c9a0ff')); if (u.buff.dbl > 0) ring(u.x, u.y + .06, u.z, 1.5, HC.set('#4f9bff')); if (u.kit && u.kit.soul > 0) this.glow.put(u.x, u.y + .06, u.z, 0, 1.3); bar(u, c.h * big + .18, u.boss ? 1.5 : u.kit ? 1 : u.kind > 1 && u.ai === 'wild' ? .7 : .5, u.hp < u.max || !!u.kit || u.super > 0); continue }
+      if (s.lanes && u.dead < 0) { if (u.stun > 0) ring(u.x, u.y + c.h * big + .1, u.z, .8 + Math.sin(s.time * 14) * .12, HC.set('#ffe066')); if (u.buff.hide > 0) ring(u.x, u.y + .06, u.z, 1.7, HC.set('#c9a0ff')); if (u.buff.dbl > 0) ring(u.x, u.y + .06, u.z, 1.5, HC.set('#4f9bff')); if (u.buff.shell > 0) { const g = '#ffe9a8'; ring(u.x, u.y + .35, u.z, 1.25, HC.set(g)); ring(u.x, u.y + .8, u.z, 1.1, HC.set(g)) } if (u.buff.undying > 0 || u.buff.invert > 0) ring(u.x, u.y + .5, u.z, 1.5 + Math.sin(s.time * 9) * .12, HC.set(u.buff.invert > 0 ? '#b87cff' : '#fff3c8')); if (u.buff.root > 0) { ring(u.x, u.y + .05, u.z, 1, HC.set('#a7d84f')); ring(u.x, u.y + .16, u.z, .8, HC.set('#7fae52')) } if (u.buff.mark > 0) ring(u.x, u.y + c.h * big + .28, u.z, .6, HC.set('#ff4b43')); if (u.buff.blind > 0 || u.buff.fear > 0 || u.mute > 0) ring(u.x, u.y + c.h * big + .06, u.z, .7, HC.set(u.buff.fear > 0 ? '#b87cff' : u.mute > 0 ? '#8fb8ff' : '#6b6b6b')); if (u.kit && u.kit.soul > 0) this.glow.put(u.x, u.y + .06, u.z, 0, 1.3); bar(u, c.h * big + .18, u.boss ? 1.5 : u.kit ? 1 : u.kind > 1 && u.ai === 'wild' ? .7 : .5, u.hp < u.max || !!u.kit || u.super > 0); continue }
       if (ST.bars && u.dead < 0 && !u.boss && (u.hp < u.max || u.ai === 'champ') && u.max < 1e5) {
         const w = u.boss ? 1.3 : u.player >= 0 || u.ai === 'champ' ? .8 : u.elite ? .75 : .5, p = u.hp / u.max; eu.set(u.x, u.y + c.h * big + .16, u.z)
         m.compose(eu, cam, new THREE.Vector3(w + .06, .13, 1)); this.barBg.matrix(m); eu.addScaledVector(right, -w * (1 - p) / 2); m.compose(eu, cam, new THREE.Vector3(w * p, .075, 1)); this.bar.color(this.bar.matrix(m), col.set(u.team === 0 ? '#6f9a52' : p > .5 ? '#b8432e' : '#a5281c'))
@@ -268,7 +277,7 @@ export class GameScene {
     // Minora o‘qi ortidan yorqin iz qoldiradi: uzoqdan ham kimga uchayotgani ko‘rinadi
     for (const q of s.shots) { const K = q.size ?? 1; if (K < 1.5) continue; const dx = q.tx - q.x, dz = q.tz - q.z, l = Math.hypot(dx, dz) || 1; for (let i = 1; i < 6; i++) { const k = (1 - i * .16) * K * .085; this.bitB.color(this.bitB.put(q.x - dx / l * i * .12 * K, q.y + (q.y - q.ty) / l * i * .12 * K, q.z - dz / l * i * .12 * K, s.time * 3 + i, k), HC.set(SHOT[q.kind])) } }
     this.beamB.begin(); this.beams = this.beams.filter(b => (b.t += dt) < .16)
-    for (const b of this.beams) { const N = 4; let a = b.a; for (let i = 1; i <= N; i++) { const e = b.a.clone().lerp(b.b, i / N); if (i < N) e.add(new THREE.Vector3((Math.random() - .5) * .25, (Math.random() - .5) * .25, (Math.random() - .5) * .25)); const d = e.clone().sub(a), l = d.length(), w = .045 * (1 - b.t / .2); m.compose(a.clone().add(e).multiplyScalar(.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.normalize()), new THREE.Vector3(w, w, l)); this.beamB.matrix(m); a = e } }
+    for (const b of this.beams) { const N = 4; let a = b.a; for (let i = 1; i <= N; i++) { const e = b.a.clone().lerp(b.b, i / N); if (i < N) e.add(new THREE.Vector3((Math.random() - .5) * .25, (Math.random() - .5) * .25, (Math.random() - .5) * .25)); const d = e.clone().sub(a), l = d.length(), w = .045 * (1 - b.t / .2); m.compose(a.clone().add(e).multiplyScalar(.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.normalize()), new THREE.Vector3(w, w, l)); this.beamB.color(this.beamB.matrix(m), HC.set(b.c)); a = e } }
     // Telefonda dushman 90 tadan oshganda konturi ingichkalashib yo‘qoladi: chiziladigan uchburchak uchdan birga kamayadi
     this.crowdLine += ((stage.quality.hi ? 1 : Math.min(1, Math.max(0, (120 - s.units.length) / 30))) - this.crowdLine) * Math.min(1, dt * 3)
     for (const c of this.crowds.values()) { c.b.line = c.b.n > 3 ? this.crowdLine : 1; c.b.end() }
