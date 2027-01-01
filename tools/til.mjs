@@ -49,7 +49,7 @@ export function til(src, id, dict, miss) {
   if (!L.length) return null; if (!S) throw new Error(id + ': <script setup> kerak'); L.push([S.loc.start.offset, S.loc.start.offset, '\n' + head.trim()]); return apply(src, L)
 }
 /** Vite plagini. Testlarda ishlamaydi: ular o‘zbekcha matnlarni tekshiradi. */
-export const tilPlugin = () => { let dict; const load = () => (dict = new Set(Object.keys(JSON.parse(readFileSync('src/lang/en.json', 'utf8'))))); return { name: 'til', enforce: 'pre', buildStart: load, transform(src, id) { if (process.env.VITEST || !/^[^?]*\/src\/[^?]*\.(ts|vue)$/.test(id) || id.endsWith('/lang.ts')) return; const t = til(src, id, dict ?? load()); return t === null ? undefined : { code: t, map: null } } } }
+export const tilPlugin = () => { let dict; const load = () => (dict = new Set(Object.keys(JSON.parse(readFileSync('src/lang/en.json', 'utf8'))))); return { name: 'til', enforce: 'pre', buildStart: load, /** Ishlab turgan serverda lug‘at o‘zgarsa, hamma fayl qayta o‘raladi */ configureServer(s) { s.watcher.on('change', f => { if (!/[\\/]src[\\/]lang[\\/]\w+\.json$/.test(f)) return; try { load() } catch { return } s.moduleGraph.invalidateAll(); s.ws.send({ type: 'full-reload' }) }) }, transform(src, id) { if (process.env.VITEST || !/^[^?]*\/src\/[^?]*\.(ts|vue)$/.test(id) || id.endsWith('/lang.ts')) return; const t = til(src, id, dict ?? load()); return t === null ? undefined : { code: t, map: null } } } }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const dict = new Set(Object.keys(JSON.parse(readFileSync('src/lang/en.json', 'utf8')))), M = new Map()

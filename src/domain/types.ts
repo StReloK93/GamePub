@@ -81,7 +81,10 @@ export interface GameMap {
   /** Kamera qiya emas, to‘g‘ri tomondan qaraydi */
   flat?: boolean
   lanes?: number[][]; camps?: number[]; /** Har uyaning kattaligi: 0 kichik … 3 qadimgi */ sizes?: number[]; pit?: number; runes?: number[]
+  /** Redaktorda surilgan jang binolari. Bo‘lmasa odatdagi joyida turadi */ forts?: FortSpot[]
 }
+/** Jang binosi joyi: minora (1–3 yo‘lda, 4 yurak oldida), kazarma (rax: 0 piyoda, 1 kamonchi) yoki yurak (5). Qo‘rg‘on ichidagida lane −1. */
+export interface FortSpot { team: 0 | 1; lane: number; tier: number; rax?: 0 | 1; cell: number }
 
 export type BlockType = 'hero' | 'towers' | 'waves' | 'base' | 'gold' | 'gems' | 'night' | 'seek' | 'lamps' | 'dark' | 'lanes' | 'team' | 'gather' | 'bag' | 'craft' | 'hunger' | 'powers' | 'shop' | 'boss' | 'win' | 'lose'
 export type BlockValue = number | string | string[]

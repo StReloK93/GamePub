@@ -4,6 +4,7 @@ import type { Sim } from '../domain/sim'
 import { dressed, lookOf, starterAssets, STATES } from '../domain/assets'
 import { CONE, type Lamp } from '../domain/sim'
 import { ELITES } from '../domain/items'
+import { fortSize } from '../domain/forts'
 import { RUNES } from '../domain/kit'
 import { play, playFx } from './sound'
 import { frameRow, type AnimId } from './anims'
@@ -100,7 +101,8 @@ export class GameScene {
     const gb = sim.gems.length ? assets.get(sim.game.blocks.find(b => b.type === 'gems')!.p.look as string) ?? [...assets.values()].find(a => a.kind === 'chest') : undefined
     if (gb) { const m = propParts(gb, q.hi); this.gems = { m, b: new Batch(this.group, m.body.geo, m.body.mat, 80).rim() } }
   }
-  private crowd(d: Sim['units'][0]['def']) { let c = this.crowds.get(d.id); if (!c) this.crowds.set(d.id, c = { b: new CrowdBatch(this.group, d, stage.quality.hi, 32), h: characterHeight(d) * SCALE, r: Math.max(.24, metrics(d).armX * 1.3) }); return c }
+  /** look: 1 – askar (bosiq jamoa rangi), 2 – qahramon (kontur jamoa rangida) */
+  private crowd(d: Sim['units'][0]['def'], look = 0, team = 0) { const own = team === this.me.side, id = look ? `${d.id}:${look}:${team}` : d.id; let c = this.crowds.get(id); if (!c) this.crowds.set(id, c = { b: new CrowdBatch(this.group, d, stage.quality.hi, 32, look === 1 ? { wash: team ? '#a87f72' : '#7f95a6' } : look ? { line: own ? '#0b3f8f' : '#8f1408' } : {}), h: characterHeight(d) * SCALE, r: Math.max(.24, metrics(d).armX * 1.3) }); return c }
   private tower(d: AssetDef) { let t = this.towers.get(d.id); if (!t) { const m = propParts(d, stage.quality.hi); this.towers.set(d.id, t = { m, body: new Batch(this.group, m.body.geo, m.body.mat, 16, true, true), head: m.head && new Batch(this.group, m.head.geo, m.head.mat, 16, true, true) }); t.body.rim(); t.head?.rim() } return t }
   /** Qamal aravasi: tirik jonzot emas, shuning uchun buyum modeli bilan chiziladi. */
   private cart(u: Sim['units'][0], side: (x: number, y: number, z: number, r: number, c: THREE.Color) => unknown, mine: (t: number) => THREE.Color, bar: (u: Sim['units'][0], H: number, w: number, on: boolean) => void) {
@@ -208,7 +210,7 @@ export class GameScene {
       if (u.fort || (u.dead > 1.6 && !u.caught) || !seen(u.x, u.z)) continue
       if ((s.has.seek || s.has.dark || s.lanes) && u.player !== this.me.player && !s.shows(eye, this.me.side, u)) { if (eye && u.act === 'run' && !s.lanes) step = Math.max(step, 1 - Math.hypot(u.x - eye.x, u.z - eye.z) / 7); continue }
       if (s.lanes && u.kind === 2 && u.ai === 'lane') { this.cart(u, side, mine, bar); continue }
-      const c = this.crowd(u.def), sink = u.dead > 1.1 ? (u.dead - 1.1) * .9 : 0, big = u.boss ? 1.75 : u.elite ? 1.24 : u.ai === 'champ' || u.kit ? 1.12 : u.ai === 'lane' ? .84 + u.super * .1 : s.lanes && u.ai === 'wild' ? [.74, .9, .96, 1.25][u.kind] : 1
+      const c = s.lanes && u.team < 2 ? this.crowd(u.def, u.kit ? 2 : 1, u.team) : this.crowd(u.def), sink = u.dead > 1.1 ? (u.dead - 1.1) * .9 : 0, big = u.boss ? 1.75 : u.elite ? 1.24 : u.kit && s.lanes ? 1.3 : u.ai === 'champ' || u.kit ? 1.12 : u.ai === 'lane' ? .84 + u.super * .1 : s.lanes && u.ai === 'wild' ? [.74, .9, .96, 1.25][u.kind] : 1
       // Paydo bo‘lganda yerdan o‘sib chiqadi, zarba yeganda pachoqlanadi
       let age = this.born.get(u.id) ?? 0; if (age < 1) this.born.set(u.id, age = Math.min(1, age + dt * 3.2)); const pop = age < 1 ? 1 - (1 - age) ** 3 * Math.cos(age * 7) : 1
       let mv = this.moves.get(u.id); if (!mv) this.moves.set(u.id, mv = { act: u.act, row: 0, from: 0, k: 0 }); if (mv.act !== u.act) { mv.act = u.act; mv.from = mv.row; mv.k = 1 } mv.k = Math.max(0, mv.k - dt / (u.act === 'attack' || u.act === 'die' ? .08 : .17)); mv.row = frameRow(u.act as AnimId, Math.max(0, u.t))
@@ -241,7 +243,7 @@ export class GameScene {
       if (ST.bars && !dead && (hp < max || s.lanes)) { const w = s.lanes ? 1.5 : .62; eu.set(p.x, p.y + e.m.height * k + .22, p.z); m.compose(eu, cam, new THREE.Vector3(w + .06, .15, 1)); this.barBg.matrix(m); eu.addScaledVector(right, -w / 2 * (1 - hp / max)); m.compose(eu, cam, new THREE.Vector3(w * hp / max, .085, 1)); this.bar.color(this.bar.matrix(m), col.set(s.lanes ? team === this.me.side ? '#74c044' : '#d8402f' : '#7fb4c8')) }
     }
     for (const t of s.towers) keep(t.cell, t.def, t.level, t.hp, t.max, t.flash, t.rot, t.kick, 0)
-    if (s.lanes) for (const u of s.lanes.forts) if (seen(u.x, u.z)) { const f = u.fort!; keep(f.cell, f.def, f.tier === 3 && f.rax === undefined || f.tier === 4 ? 2 : 1, u.hp, u.max, Math.min(1, u.flash), u.rot, Math.max(0, 1 - u.t * 5), u.team, f.tier === 5 ? f.def.model === 'sehrli-kristall' ? 2.8 : 2.1 : f.rax !== undefined ? 1.45 : 1.3); if (u.dead < 0 && s.lanes.glyph[u.team as 0] > 0) ring(u.x, u.y + .1, u.z, 2.6, HC.set('#8fd0ff')); if (u.dead < 0 && f.range && eye && u.team !== this.me.side) { const d = Math.hypot(eye.x - u.x, eye.z - u.z); if (d < f.range + 2.5) this.dial(u.x, u.y, u.z, f.range / .92, .001, d < f.range ? '#ff3526' : '#ffb09a') } }
+    if (s.lanes) for (const u of s.lanes.forts) if (seen(u.x, u.z)) { const f = u.fort!; keep(f.cell, f.def, f.tier === 3 && f.rax === undefined || f.tier === 4 ? 2 : 1, u.hp, u.max, Math.min(1, u.flash), u.rot, Math.max(0, 1 - u.t * 5), u.team, fortSize(f.tier, f.rax, f.def.model)); if (u.dead < 0 && s.lanes.glyph[u.team as 0] > 0) ring(u.x, u.y + .1, u.z, 2.6, HC.set('#8fd0ff')); if (u.dead < 0 && f.range && eye && u.team !== this.me.side) { const d = Math.hypot(eye.x - u.x, eye.z - u.z); if (d < f.range + 2.5) this.dial(u.x, u.y, u.z, f.range / .92, .001, d < f.range ? '#ff3526' : '#ffb09a') } }
     // Ko‘rinmayotgan odamning qadami eshitiladi: yaqinlashgani sari balandroq
     if (this.me.sound && step > 0 && (this.hear -= dt) <= 0) { this.hear = .3; play('step', step * .9) }
     const hero = s.players[this.me.player]?.unit; if (this.me.sound && hero && hero.dead < 0 && hero.act === 'run' && (this.stepT -= dt) <= 0) { this.stepT = .31; play('step', .5) }

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { reactive } from 'vue'
+import { reactive, toRaw } from 'vue'
 import type { AssetDef, CharacterDef, GameMap } from '../domain/types'
 import { CrowdBatch } from './batch'
 import { arrived, isReady, whenReady } from './models'
@@ -46,22 +46,25 @@ function request(key: string, fn: () => void, need: (AssetDef | CharacterDef)[])
 export function flushThumbs() {
   if (!queue.size || !stage.renderer) return
   // Sahna yo‘q yoki juda kichik bo‘lsa, rasm sig‘adigan vaqtinchalik o‘lcham beriladi
-  const r = stage.renderer, [W, H] = [...queue.keys()].some(k => k[0] === 'M') ? [960, 640] : [480, 320], small = r.domElement.width < W || r.domElement.height < H
+  const r = stage.renderer, [W, H] = [...queue.keys()].some(k => k[0] === 'M') ? [960, 640] : [...queue.keys()].some(k => k.startsWith('cbig')) ? [480, 500] : [480, 320], small = r.domElement.width < W || r.domElement.height < H
   if (small) { r.setPixelRatio(1); r.setSize(W, H, false) }
   const t = performance.now()
   for (const [k, fn] of queue) { queue.delete(k); fn(); if (performance.now() - t > 9) break }
   if (small) stage.resize()
 }
-export type CharView = 'full' | 'head' | 'body'
+/** face va big: qahramon tanlashdagi tiniq yuz va bo‘y-basti (anime uslubisiz) */
+export type CharView = 'full' | 'head' | 'body' | 'face' | 'big'
 export function characterThumb(d: CharacterDef, view: CharView = 'full') {
-  const key = 'c' + ST.anime + view + JSON.stringify([d.model, d.race, d.hair, d.beard, d.hat, d.outfit, d.weapon, d.offhand, d.back, d.body, d.colors])
+  const clear = view === 'face' || view === 'big', key = 'c' + (clear ? '' : ST.anime) + view + JSON.stringify([d.model, d.race, d.hair, d.beard, d.hat, d.outfit, d.weapon, d.offhand, d.back, d.body, d.colors])
   const copy: CharacterDef = JSON.parse(JSON.stringify(d))
   return request(key, () => {
+    const raw = toRaw(ST), was = raw.anime; if (clear) raw.anime = false
     const c = new CrowdBatch(scene, copy, view !== 'full' && !copy.model, 1), H = characterHeight(copy) + (copy.model ? 0 : view === 'head' ? 0 : copy.race === 'rabbit' ? .34 : copy.hat === 'wizard' ? .16 : 0)
     c.begin(); c.add(0, 0, 0, 0, 1, 'idle', 0); c.end()
-    if (view === 'head') shot(key, 160, 160, new THREE.Vector3(0, H - .19 * copy.body.head, 0), .56 * copy.body.head, .42, .12)
+    if (view === 'face') shot(key, 128, 128, new THREE.Vector3(0, H - .16 * copy.body.head, 0), .44 * copy.body.head, .34, .08, false, 5.4); else if (view === 'big') shot(key, 400, 480, new THREE.Vector3(0, H * .5, 0), H * 1.16, .36, .1, false, 5.2)
+    else if (view === 'head') shot(key, 160, 160, new THREE.Vector3(0, H - .19 * copy.body.head, 0), .56 * copy.body.head, .42, .12)
     else shot(key, 160, 160, new THREE.Vector3(0, H * .5, 0), H * 1.24, .42, .16)
-    c.dispose()
+    raw.anime = was; c.dispose()
   }, [copy]) || BLANK
 }
 export function assetThumb(d: AssetDef) {

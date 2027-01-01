@@ -45,13 +45,13 @@ mat3x4 bn(float b,int f){int x=int(b+.5)*3;return mat3x4(texelFetch(uBones,ivec2
 const POSE = `int fr=int(aFx.x+.5);mat3x4 B=bn(aBone.x,fr);if(aBone.z>.001)B=B*(1.-aBone.z)+bn(aBone.y,fr)*aBone.z;
 if(aFx.w>.01){int f2=int(aFx.z+.5);mat3x4 b2=bn(aBone.x,f2);if(aBone.z>.001)b2=b2*(1.-aBone.z)+bn(aBone.y,f2)*aBone.z;B=B*(1.-aFx.w)+b2*aFx.w;} p=vec4(position,1.)*B;n=vec4(normal,0.)*B;`
 /** Kontur: o‘sha shakl teskari tomoni bilan biroz kattaroq chiziladi. uK — qalinligi (0..1). */
-export function hullMaterial(bones?: THREE.Texture) {
-  return new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { uRes: LINE.res, uK: { value: 1 }, uC: { value: new THREE.Color('#120d1c') }, uBones: { value: bones ?? null } },
+export function hullMaterial(bones?: THREE.Texture, color = '#120d1c') {
+  return new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { uRes: LINE.res, uK: { value: 1 }, uC: { value: new THREE.Color(color) }, uBones: { value: bones ?? null } },
     vertexShader: (bones ? HEAD : '') + `uniform vec2 uRes; uniform float uK; void main(){ vec3 p=position,n=normal; ${bones ? POSE : ''} mat4 m=modelViewMatrix;
 #ifdef USE_INSTANCING
 m=m*instanceMatrix;
 #endif
-vec4 c=projectionMatrix*m*vec4(p,1.); vec2 d=(m*vec4(n,0.)).xy; c.xy+=d/max(length(d),.0001)*min(1.,length(d)*4.)*3.5*uK/uRes*c.w; c.z+=.0004; gl_Position=c; }`,
+vec4 c=projectionMatrix*m*vec4(p,1.); vec2 d=(m*vec4(n,0.)).xy; c.xy+=d/max(length(d),.0001)*min(1.,length(d)*4.)*${color === '#120d1c' ? '3.5' : '5.'}*uK/uRes*c.w; c.z+=.0004; gl_Position=c; }`,
     fragmentShader: 'uniform vec3 uC; void main(){ gl_FragColor=vec4(uC,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' })
 }
 /** Yakka turgan narsa (rasm, konstruktor) uchun kontur: narsaning ichiga qo‘shiladi. */

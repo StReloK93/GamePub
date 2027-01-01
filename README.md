@@ -53,6 +53,7 @@ Ranglar va detal egasi tanlagan ikki rasmdan olingan: “Yovvoyi tabiat” va �
 
 ## Ovozlar manbasi
 - "Oculus Audio Pack 01" by Oculus VR, LLC (https://developers.meta.com/vr/downloads/package/oculus-audio-pack-1/), licensed under CC BY 4.0. Files renamed to the UCS naming convention; OGG previews transcoded from the original WAVs. Kesilgan, birlashtirilgan va MP3 ga o‘girilgan. Bu yozuv dasturda ham turishi shart (Sozlamalar, “Ovoz va modellar mualliflari”).
+- Bosh sahifa rasmi (`src/assets/manzara.webp`) va uch yo‘l jangi musiqasi (`public/sounds/mus-ertak.mp3`): ElevenLabs bilan yaratilgan.
 - Kenney “Impact Sounds” va “Interface Sounds”: CC0.
 - Musiqa (OpenGameArt, CC0): “beautiful forest orchestra”, “Calm fireplace guitar song” (ShggothSlave), “Hope orchestral battle music”, “Lonely night / night_tune3”.
 

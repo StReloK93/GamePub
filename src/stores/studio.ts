@@ -20,6 +20,8 @@ const OLD_LANE: Record<string, string> = { 'y-tigh': '["Yo‘lbars tishi",90,{"d
 
 export type View = 'games' | 'characters' | 'assets' | 'map' | 'items' | 'rules' | 'play'
 export interface Best { stars: number; time: number; kills: number; diff?: number }
+/** Saqlangan ish bosqichi va uch yo‘l kartasining oldingi (o‘zgartirilmagan) nusxalari */
+const LANES_LOOK = 18, LANES_MAPS = new Set(['1quld6c'])
 interface Saved { v: 1; look?: number; characters: CharacterDef[]; assets: AssetDef[]; items: ItemDef[]; games: Game[]; current: string; /** O‘yinlarning eng yaxshi natijasi */ records?: Record<string, Best>; /** Har kartada oxirgi tanlangan rejim, qiyinlik va qahramon */ picks?: Record<string, Pick>; settings: { quality: Quality; fps: boolean; sound: number; music: number; name: string; /** O‘yin tezligi va boshqaruv maslahati necha marta ko‘rsatilgani */ speed?: number; /** Kichik xarita ko‘rinsinmi */ mini?: boolean; /** Qahramon jostik (klaviatura) bilanmi yoki bosilgan joyga yuradimi */ control?: 'stick' | 'tap'; tips?: number; /** Jiddiy anime, jamoa halqasi, jon chiziqlari: berilmagan bo‘lsa yoqilgan */ anime?: boolean; rings?: boolean; bars?: boolean } }
 /** Ochiq o‘yindagi o‘rin: qahramon, dushman, minora va hokazo. */
 export interface Role { block: Block; k: string; many: boolean; name: string }
@@ -29,7 +31,7 @@ const HASH: Record<View, string> = { games: 'oyinlar', characters: 'personajlar'
 
 function fresh(): Saved {
   const lib = { assets: starterAssets(), characters: starterCharacters(), items: starterItems() }, games = TEMPLATES.map(t => gameFrom(t, lib))
-  return { v: 1, look: 17, ...lib, games, current: games[0].id, settings: { quality: 'auto', fps: false, sound: .7, music: .35, name: '' } }
+  return { v: 1, look: LANES_LOOK, ...lib, games, current: games[0].id, settings: { quality: 'auto', fps: false, sound: .7, music: .35, name: '' } }
 }
 const valid = (d: unknown): d is Saved => { const s = d as Saved; return !!s && s.v === 1 && Array.isArray(s.characters) && s.characters.length > 0 && Array.isArray(s.assets) && s.assets.length > 0 && Array.isArray(s.games) && s.games.length > 0 }
 /** Eski saqlangan ishlarga yangi sozlama va yangi tayyor narsalarni qo‘shadi, borini o‘zgartirmaydi. */
@@ -131,7 +133,12 @@ function upgrade(d: Saved): Saved {
   if ((d.look ?? 0) < 16) for (const g of d.games) { const b = find(g, 'lanes'); if (b?.p.first === 8) b.p.first = 60 }
   // Yig‘ma buyumlarga o‘z xususiyati qo‘shildi. Odam o‘zi tanlagan tugmali ta’sir saqlanadi
   if ((d.look ?? 0) < 17) for (const g of d.games) if (find(g, 'lanes')) for (const i of g.items ?? []) { const n = SHOPS.yol.items.find(q => q.id === i.id); if (n && !i.act && !i.prop) { if (n.act) i.act = n.act; if (n.prop) i.prop = n.prop } }
-  return { ...d, look: 17, settings: { ...f.settings, ...d.settings } }
+  // Uch yo‘l kartasi yangilandi. Odam o‘zgartirgan karta “(eski)” nomi bilan saqlanadi
+  if ((d.look ?? 0) < LANES_LOOK) {
+    const now = f.games[TEMPLATES.findIndex(x => x.id === 'lanes')], kept: Game[] = []; for (const g of d.games) if (find(g, 'lanes') && !g.old && g.name === now.name) { const k = mapSum(g.map); if ((d.look ?? 0) >= 15 && !LANES_MAPS.has(k)) kept.push({ ...clone(g), id: uid(), name: g.name + ' (eski)', old: true }); g.map = clone(now.map) }
+    d.games.push(...kept)
+  }
+  return { ...d, look: LANES_LOOK, settings: { ...f.settings, ...d.settings } }
 }
 function load(): Saved {
   try { const d = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (valid(d)) return upgrade(d) } catch { /* xotira yopiq bo‘lsa yangidan boshlaymiz */ }

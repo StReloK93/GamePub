@@ -1,4 +1,5 @@
 import { SHOPS } from '../src/domain/shops'
+import { fortsOf } from '../src/domain/forts'
 import { describe, expect, it } from 'vitest'
 import { advise, ISTATS, itemMap } from '../src/domain/items'
 import { traitOf } from '../src/domain/traits'
@@ -42,7 +43,7 @@ it('chizish shakllari', () => {
 it('uch yo‘l: minoralar tartib bilan ochiladi, qo‘rg‘on qulasa o‘yin tugaydi, uyga qaytadi', () => {
   const s = new Sim(game('lanes'), cm, am, { seed: 2 }), L = s.lanes!, fort = (t: number, l: number, n: number) => L.forts.find(f => f.team === t && f.fort!.lane === l && f.fort!.tier === n && f.fort!.rax === undefined)!
   expect(L.forts.length).toBe(36); for (const f of L.forts) expect(L.open(f)).toBe(f.fort!.tier === 1); expect(L.open(L.cores[1])).toBe(false)
-  run(s, 64); for (const t of [0, 1]) for (const l of [0, 1, 2]) expect(s.units.some(u => u.ai === 'lane' && u.team === t && u.lane === l)).toBe(true)
+  run(s, 76); for (const t of [0, 1]) for (const l of [0, 1, 2]) expect(s.units.some(u => u.ai === 'lane' && u.team === t && u.lane === l)).toBe(true)
   const u = s.hero!, h = { x: u.x, z: u.z }; Object.assign(u, s.center(s.map.pit!)); u.x -= 4; for (const q of s.units) if (q.ai === 'wild') q.dead = 0; expect(s.command(0, { t: 'home' })).toBe(true); run(s, 3.2); expect(s.command(0, { t: 'home' })).toBe(false); expect(Math.hypot(u.x - h.x, u.z - h.z)).toBeLessThan(3)
   const n = new Sim(s.game, cm, am, { seed: 2 }); n.apply(JSON.parse(JSON.stringify(s.snapshot(true)))); expect(n.lanes!.forts.map(f => Math.round(f.hp))).toEqual(L.forts.map(f => Math.round(f.hp)))
   for (const k of [1, 2, 3]) { const f = fort(1, 1, k); expect(L.open(f)).toBe(true); f.hp = 0; f.dead = 0 } expect(L.open(L.cores[1])).toBe(false); for (const f of L.forts) if (f.team === 1 && f.fort!.tier === 4) { expect(L.open(f)).toBe(true); f.hp = 0; f.dead = 0 } expect(L.open(L.cores[1])).toBe(true); L.cores[1].hp = 0; L.cores[1].dead = 0; run(s, 1); expect(s.result).toBe('win')
@@ -103,4 +104,13 @@ describe('hususiyat, mahorat va do‘kon har joyda o‘ziga xos', () => {
     expect(L[0][0]).toBe(L[1][0] <= 13 ? L[0][0] : -1); expect(L[2][1]).toBeLessThan(14); expect(R[0][1]).toBeGreaterThan(90); expect(R[2][0]).toBeGreaterThan(90); for (const [x, z] of M) expect(Math.abs(x + z - 103)).toBeLessThanOrEqual(1)
     expect([...m.ground.keys()].filter(i => (m.ground[i] === 1) !== (m.ground[m.ground.length - 1 - i] === 1)).map(at).filter(([x, z]) => x !== z)).toEqual([]) // daryo o‘qidagi kechuvlar hisobga olinmaydi
   })
+})
+
+it('uch yo‘l: kazarmalar minora orqasida yonma-yon, surilgan bino o‘z joyida turadi, qo‘shinlar o‘rtada uchrashadi', () => {
+  const g = game('lanes'), m = g.map, L = fortsOf(m), at = (c: number) => [c % m.w, (c / m.w) | 0], d = (a: number, b: number) => Math.hypot(at(a)[0] - at(b)[0], at(a)[1] - at(b)[1])
+  for (const t of [0, 1]) for (const l of [0, 1, 2]) { const T = L.find(f => f.team === t && f.lane === l && f.tier === 3 && f.rax === undefined)!, [a, b] = L.filter(f => f.team === t && f.lane === l && f.rax !== undefined); expect(d(a.cell, b.cell)).toBeLessThan(6); expect(Math.max(d(a.cell, T.cell), d(b.cell, T.cell))).toBeLessThan(6) }
+  const k = L.findIndex(f => f.rax === 0), c = m.spawn + 6; m.forts = L.map((f, i) => i === k ? { ...f, cell: c } : f); expect(fortsOf(m)[k].cell).toBe(c); delete m.forts
+  const s = new Sim(g, cm, am, { seed: 2 }), T1 = (t: number) => s.lanes!.forts.find(f => f.team === t && f.fort!.lane === 1 && f.fort!.tier === 1)!; let met = false
+  for (let i = 0; i < 3000 && !met; i++) { s.step(1 / 30); s.fx.length = 0; const u = s.units.find(u => u.ai === 'lane' && u.lane === 1 && u.prey?.ai === 'lane'); if (u) { met = true; const a = Math.hypot(u.x - T1(0).x, u.z - T1(0).z), b = Math.hypot(u.x - T1(1).x, u.z - T1(1).z); expect(Math.abs(a - b)).toBeLessThan(5) } }
+  expect(met).toBe(true)
 })

@@ -19,7 +19,7 @@ export class Batch {
   n = 0
   /** Kontur qalinligi 0..1: olomon ko‘payganda ingichkalashib yo‘qoladi */ line = 1; private hull?: { mat: THREE.ShaderMaterial; geos: THREE.BufferGeometry[]; ms: THREE.InstancedMesh[] }
   /** Anime uslubida qora kontur (har to‘daga bitta qo‘shimcha chizish, protsessorga yuk yo‘q). */
-  rim(geos = [this.geo], bones?: THREE.Texture) { if (ST.anime) this.hull = { mat: hullMaterial(bones), geos, ms: [] }; return this }
+  rim(geos = [this.geo], bones?: THREE.Texture, color?: string) { if (ST.anime) this.hull = { mat: hullMaterial(bones, color), geos, ms: [] }; return this }
   private trace() {
     const h = this.hull; if (!h) return; const on = this.n > 0 && LINE.on && this.line > .05; h.mat.uniforms.uK.value = this.line
     if (on && h.ms[0]?.instanceMatrix !== this.mesh.instanceMatrix) { for (const m of h.ms) this.parent.remove(m); h.ms = h.geos.map(g => { const m = new THREE.InstancedMesh(g, h.mat, 0); m.instanceMatrix = this.mesh.instanceMatrix; m.frustumCulled = false; this.parent.add(m); return m }) }
@@ -68,17 +68,20 @@ mat3x4 boneAt(float b,int f){int x=int(b+.5)*3;return mat3x4(texelFetch(uBones,i
 mat3x4 boneM;\n`
 const BONE = `int fr=int(aFx.x+.5);boneM=boneAt(aBone.x,fr);if(aBone.z>.001)boneM=boneM*(1.-aBone.z)+boneAt(aBone.y,fr)*aBone.z;
 if(aFx.w>.01){ int f2=int(aFx.z+.5); mat3x4 b2=boneAt(aBone.x,f2); if(aBone.z>.001) b2=b2*(1.-aBone.z)+boneAt(aBone.y,f2)*aBone.z; boneM=boneM*(1.-aFx.w)+b2*aFx.w; }\n`
-function skin(m: THREE.Material, tex: THREE.Texture, lit: boolean, real = false) {
+/** Jangdagi ajralish: wash – askarlar kiyimi jamoaning bosiq rangiga yaqinlashadi va ochroq bo‘ladi; line – qahramon konturining rangi. */
+export interface CrowdLook { wash?: string; line?: string }
+function skin(m: THREE.Material, tex: THREE.Texture, lit: boolean, real = false, wash = '') {
   const hi = detail() && !ST.anime, key = styleKey(); m.onBeforeCompile = s => {
     s.uniforms.uBones = { value: tex }
     s.vertexShader = SKIN_HEAD + s.vertexShader
     if (lit) {
       s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', BONE + 'vFlash=aFx.y;vec3 objectNormal=vec4(normal,0.)*boneM;').replace('#include <begin_vertex>', 'vec3 transformed=vec4(position,1.)*boneM;')
       if (real) dressModel(s, { rim: .34, role: 'unit' }); else dress(s, { rep: 1.3, ground: .8, pat: .6, rim: .3, sat: .46, hi, role: 'unit' })
+      if (wash) { s.uniforms.uWash = { value: new THREE.Color(wash) }; s.fragmentShader = 'uniform vec3 uWash;\n' + s.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>').replace(/(diffuseColor\.rgb\*=mix\(vec3\(\.62[^;]*;)/, '$1 { float wl=sqrt(dot(diffuseColor.rgb,vec3(.3,.59,.11))); diffuseColor.rgb=mix(diffuseColor.rgb*1.25,uWash*(.3+1.15*wl),.62); }') }
       s.fragmentShader = 'varying float vFlash;\n' + s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight=mix(outgoingLight,vec3(1.),vFlash);\n#include <opaque_fragment>')
     } else s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', BONE + 'vFlash=0.;vec3 transformed=vec4(position,1.)*boneM;')
   }
-  m.customProgramCacheKey = () => 'skin' + lit + key + real
+  m.customProgramCacheKey = () => 'skin' + lit + key + real + !!wash
   return m
 }
 
@@ -107,15 +110,15 @@ export class CrowdBatch extends Batch {
   tris: number
   /** Bir turdan ko‘p bo‘lsa yengil uchburchaklar ishlaydi: [geometriya, to‘liq, yengil] */
   private lods: [THREE.BufferGeometry, THREE.BufferAttribute, THREE.BufferAttribute][] = []; private far = false
-  constructor(parent: THREE.Object3D, public def: CharacterDef, hi: boolean, cap = 16) {
+  constructor(parent: THREE.Object3D, public def: CharacterDef, hi: boolean, cap = 16, look: CrowdLook = {}) {
     const m = metrics(def), real = model(def.model, hi), g = real ? null : characterGeometry(def, hi), b = bake(m, isPole(def))
     const tex = new THREE.DataTexture(b.data, b.width, b.height, THREE.RGBAFormat, THREE.FloatType); tex.needsUpdate = true
-    super(parent, real ? bodyGeo(real, def) : g!.build(true), skin(real ? modelMaterial(real) : softMaterial(), tex, true, !!real), cap)
+    super(parent, real ? bodyGeo(real, def) : g!.build(true), skin(real ? modelMaterial(real) : softMaterial(), tex, true, !!real, look.wash), cap)
     this.tex = tex; this.tris = g ? g.triangles : real!.index.count / 3
     this.depth = skin(new THREE.MeshDepthMaterial(), tex, false); this.mesh.customDepthMaterial = this.depth
-    if (real) { const h = held(def, m, hi); this.held = h.map(q => ({ geo: q.geo, mat: skin(modelMaterial(q.m), tex, true, true), mesh: null! })); this.hold(); for (const q of this.held) this.tris += q.geo.index!.count / 3
+    if (real) { const h = held(def, m, hi); this.held = h.map(q => ({ geo: q.geo, mat: skin(modelMaterial(q.m), tex, true, true, look.wash), mesh: null! })); this.hold(); for (const q of this.held) this.tris += q.geo.index!.count / 3
       if (!hi) for (const [q, o] of [[this.geo, real], ...h.map(q => [q.geo, q.m] as const)] as [THREE.BufferGeometry, Model][]) if (o.far) this.lods.push([q, q.index!, new THREE.BufferAttribute(o.far, 1)]) }
-    this.rim([this.geo, ...(this.held ?? []).map(q => q.geo)], tex)
+    this.rim([this.geo, ...(this.held ?? []).map(q => q.geo)], tex, look.line)
   }
   /** Qurol va qalqon o‘sha personajlar bilan bitta joylashuvdan foydalanadi. */
   private hold() {

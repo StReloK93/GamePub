@@ -6,12 +6,15 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-if not exist node_modules\@fontsource-variable\outfit (
+rem Paketlar royxati ozgargan bolsa qayta ornatiladi
+fc /b package-lock.json node_modules\ornatilgan.json >nul 2>nul
+if errorlevel 1 (
   call npm install
   if errorlevel 1 (
     pause
     exit /b 1
   )
+  copy /y package-lock.json node_modules\ornatilgan.json >nul
 )
 call npm run dev -- --open
 pause

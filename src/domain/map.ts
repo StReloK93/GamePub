@@ -51,11 +51,11 @@ export function resizeMap(m: GameMap, w: number, h: number): GameMap {
   m.ground.forEach((_, i) => { const j = mv(i); if (j >= 0) { o.ground[j] = m.ground[i]; o.level[j] = m.level[i]; o.items[j] = m.items[i] } })
   o.start = mv(m.start); o.base = mv(m.base); o.spawn = mv(m.spawn); if (m.gates) o.gates = m.gates.map(mv).filter(c => c >= 0)
   if (m.flat) o.flat = true
-  if (m.lanes) o.lanes = m.lanes.map(l => l.map(mv).filter(c => c >= 0)); if (m.camps) { o.camps = m.camps.map(mv).filter(c => c >= 0); if (m.sizes) o.sizes = m.sizes.filter((_, i) => mv(m.camps![i]) >= 0) } if (m.runes) o.runes = m.runes.map(mv).filter(c => c >= 0); if (m.pit !== undefined) o.pit = mv(m.pit)
+  if (m.lanes) o.lanes = m.lanes.map(l => l.map(mv).filter(c => c >= 0)); if (m.camps) { o.camps = m.camps.map(mv).filter(c => c >= 0); if (m.sizes) o.sizes = m.sizes.filter((_, i) => mv(m.camps![i]) >= 0) } if (m.runes) o.runes = m.runes.map(mv).filter(c => c >= 0); if (m.pit !== undefined) o.pit = mv(m.pit); if (m.forts) o.forts = m.forts.map(f => ({ ...f, cell: mv(f.cell) })).filter(f => f.cell >= 0); if (m.bend) o.bend = true
   return o
 }
 /** Xaritaning barmoq izi: odam o‘zi o‘zgartirgan-o‘zgartirmaganini bilish uchun. */
-export function mapSum(m: GameMap) { let h = 5381; for (const v of [m.ground, m.level, m.items, m.start, m.base, m.spawn, m.gates ?? []]) for (const c of JSON.stringify(v)) h = (h * 33 ^ c.charCodeAt(0)) >>> 0; return h.toString(36) }
+export function mapSum(m: GameMap) { let h = 5381; for (const v of [m.ground, m.level, m.items, m.start, m.base, m.spawn, m.gates ?? [], ...(m.forts ? [m.forts] : [])]) for (const c of JSON.stringify(v)) h = (h * 33 ^ c.charCodeAt(0)) >>> 0; return h.toString(36) }
 
 /** Uch yo‘l kartasidagi daryo o‘rtasi: x ulushidan z ulushi. DotA kichik xaritasidan o‘lchangan: tepa uchi yuqori yo‘lda qizillar minorasiga, pasti pastki yo‘lda ko‘klar minorasiga yaqin. Markazga nisbatan simmetrik. */
 const BEND: [number, number][] = [[0, .165], [.11, .215], [.22, .285], [.335, .345], [.415, .43], [.5, .5]]

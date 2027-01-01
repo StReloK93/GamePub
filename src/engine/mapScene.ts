@@ -142,6 +142,7 @@ export class MapScene {
     this.smoke.begin(); for (const p of this.puffs.length ? [...this.pipes, ...this.puffs] : this.pipes) for (let i = 0; i < 5; i++) { const q = (t * .28 + i / 5) % 1; this.smoke.put(p.x + q * .3 + Math.sin(t + i) * .03, p.y + q * .9, p.z - q * .3, 0, (.05 + q * .17) * Math.min(1, (1 - q) * 3)) } this.smoke.end()
     this.flies.begin(); if (n > .3) for (let i = 0; i < (k ? 36 : 16); i++) { const x = hash(i) * W + Math.sin(t * .5 + i) * .8, z = hash(i + 50) * D + Math.cos(t * .4 + i * 2) * .8, y = this.relief.at(x, z), q = Math.max(0, Math.sin(t * 2 + i * 1.7)); if (q > 0) this.flies.put(x, y + .4 + hash(i + 9) * .9 + Math.sin(t + i) * .15, z, 0, q * n) } this.flies.end()
   }
+  /** Redaktorda ko‘rinadigan jang binolari (o‘yinda ularni gameScene chizadi) */ forts: { cell: number; def: AssetDef; size: number; team: number; on: boolean }[] = []
   setItems(m: GameMap, assets: Map<string, AssetDef>, baseAsset?: AssetDef, extra?: { begin(): void; draw(): void }) {
     sunFrom(m.flat)
     for (const e of this.models.values()) { e.body.begin(); e.head?.begin() }
@@ -165,6 +166,7 @@ export class MapScene {
     if (m.base >= 0 && baseAsset) { const [x, y, z] = ctr(m.base), L = this.baseState && lookOf(baseAsset, this.baseState), b = this.model(L ? dressed(baseAsset, L.model) : baseAsset).body, k = L ? L.size : 1, T = L ? L.tone : 1, f = R.foot(x, z, .5); b.color(b.put(x, f, z, m.flat ? 0 : Math.PI / 4, 1.45 * k), GC.setRGB(T, T, T)); if (L?.smoke) this.pipes.push({ x: x + .3, y: f + .9, z }, { x: x - .4, y: f + .6, z: z + .3 }); sh(x, y, z, .95, 1); this.spots.push({ x, y, z, c: '#ffb347', s: 1.6 }) }
     if (m.spawn >= 0 && m.ground[m.spawn] === PATH) { const [x, y, z] = ctr(m.spawn); this.medal.put(x, y + .03, z, m.flat ? 0 : Math.PI / 4, 2.7) }
     if (m.spawn >= 0 && this.showSpawn) this.spawn.put(...ctr(m.spawn))
+    for (const f of this.forts) { const [x, , z] = ctr(f.cell), y = R.foot(x, z, .3), e = this.model(f.def), k = 1.18 * f.size, T = f.on ? 1.6 : 1; GC.setRGB(T * (f.team ? 1.14 : .9), T * (f.team ? .88 : .98), T * (f.team ? .84 : 1.14)); e.body.color(e.body.put(x, y, z, 0, k), GC); if (e.head) e.head.color(e.head.put(x, y + e.m.headY * k, z, 0, k), GC); sh(x, y, z, .8, 1); if (f.on) this.spawn.put(x, R.at(x, z), z) }
     extra?.draw()
     for (const e of this.models.values()) { e.body.end(); e.head?.end(); e.body.keep(); e.head?.keep() }
     this.shadows.keep(); this.seen = ''

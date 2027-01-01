@@ -4,21 +4,22 @@ import type { Shape } from '../domain/paint'
 /** Sahifadan chiqib qaytganda asbob, tarix va kamera joyida turadi. */
 const HIST = new Map<string, { undo: GameMap[]; redo: GameMap[] }>()
 const kept = keep({ tool: 'ground' as Tool, ground: 1 as Ground, brush: 1, item: 'pine', grid: true, shape: 'brush' as Shape, mixing: false, mix: ['pine', 'oak', 'rock'] as string[], dense: .35 }), seen = { id: '', x: 0, z: 0, size: 0, w: 0, h: 0 }
-type Tool = 'move' | 'ground' | 'level' | 'item' | 'mark' | 'erase'
+type Tool = 'move' | 'ground' | 'level' | 'item' | 'mark' | 'erase' | 'fort'
 </script>
 <script setup lang="ts">
-import { Brush, BrushCleaning, CircleQuestionMark, Dices, PaintBucket, Pipette, Shapes, Slash, Square, Flag, Grid3x3, Hand, Maximize, Mountain, PaintRoller, Redo2, Ruler, TreePine, Undo2, Wand } from '@lucide/vue'
+import { Brush, BrushCleaning, Castle, CircleQuestionMark, Dices, PaintBucket, Pipette, Shapes, Slash, Square, Flag, Grid3x3, Hand, Maximize, Mountain, PaintRoller, Redo2, Ruler, TreePine, Undo2, Wand } from '@lucide/vue'
 import * as THREE from 'three'
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, toRefs, watch, type Component } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, toRaw, toRefs, watch, type Component } from 'vue'
 import StageHost from '../components/StageHost.vue'
 import UiButton from '../components/UiButton.vue'
 import UiModal from '../components/UiModal.vue'
 import UiSlider from '../components/UiSlider.vue'
 import { find } from '../domain/blocks'
+import { CORE, fortKey, fortSize, fortsOf } from '../domain/forts'
 import { generateMap, PLANS, THEMES, type PlanId, type Theme } from '../domain/levels'
 import { gatesOf, GROUNDS, MAX_LEVEL, PATH, resizeMap, route, WATER } from '../domain/map'
 import { boxCells, brushCells, fillCells, lineCells } from '../domain/paint'
-import type { GameMap, Ground } from '../domain/types'
+import type { FortSpot, GameMap, Ground } from '../domain/types'
 import { clamp, clone, hash } from '../domain/util'
 import { fitMap, mapCamera } from '../engine/mapCamera'
 import { MapScene } from '../engine/mapScene'
@@ -29,14 +30,28 @@ import { arrived } from '../engine/models'
 import { assetThumb, mapThumb } from '../engine/thumbs'
 import { useStudio } from '../stores/studio'
 
-const TOOLS: { id: Tool; name: string; icon: Component }[] = [{ id: 'move', name: 'Surish', icon: Hand }, { id: 'ground', name: 'Yer', icon: PaintRoller }, { id: 'level', name: 'Tepalik', icon: Mountain }, { id: 'item', name: 'Buyum', icon: TreePine }, { id: 'mark', name: 'Belgi', icon: Flag }, { id: 'erase', name: 'O‘chirish', icon: BrushCleaning }]
+const ALL: { id: Tool; name: string; icon: Component }[] = [{ id: 'move', name: 'Surish', icon: Hand }, { id: 'ground', name: 'Yer', icon: PaintRoller }, { id: 'level', name: 'Tepalik', icon: Mountain }, { id: 'item', name: 'Buyum', icon: TreePine }, { id: 'mark', name: 'Belgi', icon: Flag }, { id: 'erase', name: 'O‘chirish', icon: BrushCleaning }, { id: 'fort', name: 'Istehkom', icon: Castle }]
 const s = useStudio(), { tool, ground, brush, item, grid, shape, mixing, mix, dense } = toRefs(kept), up = ref(true), items = computed(() => s.game.assets.filter(a => a.kind !== 'castle' && a.kind !== 'tower')), mark = ref<'start' | 'gates' | 'base' | 'spawn'>('start')
+/** Uch yo‘l jangida minora, kazarma va kristall ham suriladi. */
+const lanes = computed(() => find(s.game, 'lanes')), TOOLS = computed(() => ALL.filter(t => t.id !== 'fort' || lanes.value)), both = ref(true), held = ref(-1), forts = shallowRef<FortSpot[]>([])
+/** Binolar joyini hisoblash og‘ir: faqat bosish tugaganda yangilanadi, chizayotganda emas. */
+const refort = () => { forts.value = lanes.value ? fortsOf(toRaw(s.game.map), !!(lanes.value.p.forts as string[]).length) : []; dirtyI = true }
+const fortName = (f?: FortSpot) => !f ? '' : f.tier === CORE ? 'Kristall' : f.rax !== undefined ? f.rax ? 'Kamonchilar kazarmasi' : 'Piyodalar kazarmasi' : f.tier === 4 ? 'Kristall minorasi' : `${f.tier}-minora`
+const look = (f: FortSpot) => { const b = lanes.value!, S = (b.p.forts as string[]).map(i => s.assetMap.get(i)).filter(a => !!a?.tower), at = (id: string) => s.assetMap.get(id); return f.tier === CORE ? at(b.p.core as string) ?? [...s.assetMap.values()].find(a => a.kind === 'castle') : f.rax !== undefined ? at('kazarma') : f.tier === 4 ? S.at(-1) : S[Math.min(f.tier, S.length) - 1] }
+const fortAt = (c: number) => { const w = map.value.w, L = forts.value; let b = -1, bd = 2.3; L.forEach((f, i) => { const d = Math.hypot(f.cell % w - c % w, ((f.cell / w) | 0) - ((c / w) | 0)); if (d < bd) { bd = d; b = i } }); return b }
+/** Binoni suradi. Ikkala tomon birga yoqilgan bo‘lsa, raqibdagi jufti ham ko‘zgudagidek suriladi. */
+function carry(m: GameMap, k: number, c: number) {
+  const L = clone(forts.value), f = L[k]; if (!f || f.cell === c) return; const bad = (q: number, me: FortSpot[]) => m.ground[q] === WATER || q === m.spawn || q === m.start || L.some(o => !me.includes(o) && Math.hypot(o.cell % m.w - q % m.w, ((o.cell / m.w) | 0) - ((q / m.w) | 0)) < 2)
+  const N = m.w * m.h - 1, n = L.slice(0, k).filter(o => fortKey(o) === fortKey(f)).length, last = lanes.value && (m.lanes?.length ?? 1) - 1 || 0, twin = both.value ? L.filter(o => o.team !== f.team && o.tier === f.tier && o.rax === f.rax && o.lane === (f.lane < 0 ? -1 : last - f.lane))[n] : undefined
+  const all = twin ? [f, twin] : [f]; if (bad(c, all) || (twin && bad(N - c, all))) return; f.cell = c; if (twin) twin.cell = N - c; for (const q of all) m.items[q.cell] = null; m.forts = L; changed = dirtyI = true; forts.value = L
+}
+function reset() { if (!map.value.forts) return; const old = clone(map.value), m = clone(map.value); delete m.forts; set(m); commit(old); held.value = -1 }
 const SHAPES: { id: Shape; name: string; icon: Component; key: string }[] = [{ id: 'brush', name: 'Mo‘yqalam', icon: Brush, key: 'B' }, { id: 'line', name: 'To‘g‘ri chiziq', icon: Slash, key: 'L' }, { id: 'box', name: 'To‘rtburchak', icon: Square, key: 'R' }, { id: 'fill', name: 'To‘ldirish', icon: PaintBucket, key: 'T' }]
 const DENSE = [{ v: .15, name: 'Siyrak' }, { v: .35, name: 'O‘rtacha' }, { v: .7, name: 'Zich' }]
-const KEYS = [['1 dan 6 gacha', 'Asbob tanlash'], ['B, L, R, T', 'Mo‘yqalam, chiziq, to‘rtburchak, to‘ldirish'], ['I yoki Alt + bosish', 'Namuna olish'], ['[ va ]', 'Mo‘yqalam o‘lchami'], ['Ctrl + Z, Ctrl + Y', 'Orqaga, oldinga'], ['W A S D, bo‘shliq, o‘ng tugma', 'Xaritani surish'], ['G', 'Kataklar'], ['F', 'Butun xarita']]
+const KEYS = [['1 dan 7 gacha', 'Asbob tanlash'], ['B, L, R, T', 'Mo‘yqalam, chiziq, to‘rtburchak, to‘ldirish'], ['I yoki Alt + bosish', 'Namuna olish'], ['[ va ]', 'Mo‘yqalam o‘lchami'], ['Ctrl + Z, Ctrl + Y', 'Orqaga, oldinga'], ['W A S D, bo‘shliq, o‘ng tugma', 'Xaritani surish'], ['G', 'Kataklar'], ['F', 'Butun xarita']]
 const MARKS = [{ id: 'start', name: 'Asosiy darvoza' }, { id: 'gates', name: 'Qo‘shimcha darvoza' }, { id: 'base', name: 'Baza' }, { id: 'spawn', name: 'Qahramon joyi' }] as const
 const touch = matchMedia('(pointer: coarse)').matches
-const hint = computed(() => picking.value ? 'Namuna olish uchun xaritadagi yer yoki buyumni bosing.' : draws.value && shape.value === 'fill' ? 'Bosgan joyingizga o‘xshash, tutash kataklar birdan o‘zgaradi.' : draws.value && shape.value !== 'brush' ? `${shape.value === 'line' ? 'Chiziq' : 'To‘rtburchak'}ning bir uchini bosib, ikkinchi uchigacha suring.` : tool.value === 'item' && mixing.value ? 'Bir nechta buyumni belgilang, ustidan yurgizsangiz aralash sochiladi.' : ({ move: touch ? 'Xaritani bir barmoq bilan suring, ikki barmoq bilan yaqinlashtiring.' : 'Xaritani suring. Boshqa asbobda ham o‘ng tugma yoki W A S D bilan surasiz.', ground: `Kataklar ustidan yurgizib bo‘yang.${ground.value === PATH ? ' Dushman shu yo‘ldan yuradi.' : touch ? ' Ikki barmoq xaritani suradi.' : ''}`, level: up.value ? 'Bosgan katak bir pog‘ona ko‘tariladi.' : 'Bosgan katak bir pog‘ona tushadi.', item: `${s.assetMap.get(item.value)?.name ?? 'Buyum'}: katakni bossangiz qo‘yiladi, yana bossangiz olinadi.`, mark: mark.value === 'gates' ? 'Dushman bu darvozalardan navbat bilan chiqadi. Yana bossangiz, olinadi.' : 'Belgini qo‘yish uchun katakni bosing.', erase: 'Buyumlarni olib tashlash uchun ustidan yurgizing.' })[tool.value])
+const hint = computed(() => picking.value ? 'Namuna olish uchun xaritadagi yer yoki buyumni bosing.' : draws.value && shape.value === 'fill' ? 'Bosgan joyingizga o‘xshash, tutash kataklar birdan o‘zgaradi.' : draws.value && shape.value !== 'brush' ? `${shape.value === 'line' ? 'Chiziq' : 'To‘rtburchak'}ning bir uchini bosib, ikkinchi uchigacha suring.` : tool.value === 'item' && mixing.value ? 'Bir nechta buyumni belgilang, ustidan yurgizsangiz aralash sochiladi.' : ({ move: touch ? 'Xaritani bir barmoq bilan suring, ikki barmoq bilan yaqinlashtiring.' : 'Xaritani suring. Boshqa asbobda ham o‘ng tugma yoki W A S D bilan surasiz.', ground: `Kataklar ustidan yurgizib bo‘yang.${ground.value === PATH ? ' Dushman shu yo‘ldan yuradi.' : touch ? ' Ikki barmoq xaritani suradi.' : ''}`, level: up.value ? 'Bosgan katak bir pog‘ona ko‘tariladi.' : 'Bosgan katak bir pog‘ona tushadi.', item: `${s.assetMap.get(item.value)?.name ?? 'Buyum'}: katakni bossangiz qo‘yiladi, yana bossangiz olinadi.`, mark: mark.value === 'gates' ? 'Dushman bu darvozalardan navbat bilan chiqadi. Yana bossangiz, olinadi.' : 'Belgini qo‘yish uchun katakni bosing.', erase: 'Buyumlarni olib tashlash uchun ustidan yurgizing.', fort: held.value >= 0 ? `${fortName(forts.value[held.value])}: yangi joyiga suring yoki o‘sha joyni bosing.` : 'Binoni bosib ushlang va yangi joyiga suring.' })[tool.value])
 const map = computed(() => s.game.map), needPath = computed(() => s.game.blocks.some(b => b.type === 'waves' && b.p.to === 'base'))
 const way = computed(() => route(map.value))
 const status = computed(() => !needPath.value ? '' : map.value.start < 0 ? 'Dushman chiqadigan darvozani belgilang' : map.value.base < 0 ? 'Baza joyini belgilang' : way.value.ok ? '' : 'Dushman bazaga yetolmaydi, yo‘lni ulang')
@@ -45,7 +60,7 @@ const past = (id: string) => { if (!HIST.has(id)) HIST.set(id, keep({ undo: [], 
 const undo = computed({ get: () => hist.value.undo, set: v => { hist.value.undo = v } }), redo = computed({ get: () => hist.value.redo, set: v => { hist.value.redo = v } }), off = ref(false)
 let before: GameMap | null = null, touched = new Set<number>(), changed = false
 let scene: MapScene, cam: ReturnType<typeof mapCamera>, cursor: THREE.Mesh, dirtyT = true, dirtyI = true
-const set = (m: GameMap) => { s.game.map = m; s.game.updated = Date.now(); dirtyT = dirtyI = true }
+const set = (m: GameMap) => { s.game.map = m; s.game.updated = Date.now(); dirtyT = dirtyI = true; refort() }
 const commit = (old: GameMap) => { undo.value.push(old); if (undo.value.length > 60) undo.value.shift(); redo.value = [] }
 function back() { const m = undo.value.pop(); if (m) { redo.value.push(clone(map.value)); set(m) } }
 function forth() { const m = redo.value.pop(); if (m) { undo.value.push(clone(map.value)); set(m) } }
@@ -75,6 +90,7 @@ function pickAt(i: number) { const m = map.value, id = m.items[i]; picking.value
 function apply(x: number, y: number) {
   const m = map.value, c = scene.pick(m, stage.ray(x, y)); if (c < 0 || c === last) return; const first = from < 0; if (first) from = c
   if (picking.value || taken) { if (first) { taken = true; pickAt(c) } return }
+  if (tool.value === 'fort') { last = c; if (first) { const q = fortAt(c); if (q >= 0) { held.value = q; dirtyI = true; return } } if (held.value >= 0) carry(m, held.value, c); return }
   if (tool.value === 'mark') { if (first) place(m, c); else if (mark.value !== 'gates') { place(m, c) } last = c; return }
   const f = shape.value
   if (f === 'brush') { for (const q of last < 0 ? [c] : lineCells(m, last, c)) for (const i of brushCells(m, q, tool.value === 'item' && !mixing.value ? 1 : brush.value)) if (!touched.has(i)) { const one = !touched.size; touched.add(i); paint1(m, i, one, false) } last = c; return }
@@ -97,30 +113,30 @@ const sizing = ref(false)
 function resize() { const old = clone(map.value); set(resizeMap(map.value, gw.value, gh.value)); commit(old); sizing.value = false; fit() }
 const openWith = (k: 'gen' | 'size') => { if (k === 'gen') { setPlan(fits.value.some(p => p.id === plan.value) ? plan.value : fits.value[0].id); seed.value = (Math.random() * 1e6) | 0 } else { gw.value = map.value.w; gh.value = map.value.h } (k === 'gen' ? gen : sizing).value = true }
 const space = ref(false), keyup = (e: KeyboardEvent) => { if (e.code === 'Space') space.value = false; if (e.key === 'Alt') picking.value = false }
-const key = (e: KeyboardEvent) => { if ((e.target as HTMLElement).matches('input, select') || gen.value || sizing.value || keysOpen.value) return; if (e.altKey) { e.preventDefault(); picking.value = true; return } if (!(e.ctrlKey || e.metaKey)) { const n = /^Digit([1-6])$/.exec(e.code); if (n) tool.value = TOOLS[+n[1] - 1].id; else if (e.code === 'KeyI') picking.value = !picking.value; else if (SHAPES.some(q => e.code === 'Key' + q.key)) shape.value = SHAPES.find(q => e.code === 'Key' + q.key)!.id; else if (e.key === '?' || e.code === 'F1') { e.preventDefault(); keysOpen.value = true } else if (e.code === 'Escape') picking.value = false; else if (e.code === 'KeyG') grid.value = !grid.value; else if (e.code === 'KeyF') fit(); else if (e.code === 'BracketLeft' || e.code === 'BracketRight') brush.value = clamp(brush.value + (e.code === 'BracketLeft' ? -2 : 2), 1, 5); else if (e.code === 'Space') { e.preventDefault(); space.value = true } return } if (e.code === 'KeyZ') { e.preventDefault(); e.shiftKey ? forth() : back() } else if (e.code === 'KeyY') { e.preventDefault(); forth() } }
+const key = (e: KeyboardEvent) => { if ((e.target as HTMLElement).matches('input, select') || gen.value || sizing.value || keysOpen.value) return; if (e.altKey) { e.preventDefault(); picking.value = true; return } if (!(e.ctrlKey || e.metaKey)) { const n = /^Digit([1-7])$/.exec(e.code); if (n) tool.value = TOOLS.value[+n[1] - 1]?.id ?? tool.value; else if (e.code === 'KeyI') picking.value = !picking.value; else if (SHAPES.some(q => e.code === 'Key' + q.key)) shape.value = SHAPES.find(q => e.code === 'Key' + q.key)!.id; else if (e.key === '?' || e.code === 'F1') { e.preventDefault(); keysOpen.value = true } else if (e.code === 'Escape') picking.value = false; else if (e.code === 'KeyG') grid.value = !grid.value; else if (e.code === 'KeyF') fit(); else if (e.code === 'BracketLeft' || e.code === 'BracketRight') brush.value = clamp(brush.value + (e.code === 'BracketLeft' ? -2 : 2), 1, 5); else if (e.code === 'Space') { e.preventDefault(); space.value = true } return } if (e.code === 'KeyZ') { e.preventDefault(); e.shiftKey ? forth() : back() } else if (e.code === 'KeyY') { e.preventDefault(); forth() } }
 
 function build() { scene?.dispose(); scene = new MapScene(stage.scene, stage.quality.hi, stage.quality.shadows); scene.showSpawn = scene.showEdge = true; scene.showGrid = grid.value; dirtyT = dirtyI = true }
 watch(arrived, () => { dirtyI = true })
 onMounted(() => {
   if (s.pick.mapItem) { tool.value = 'item'; item.value = s.pick.mapItem; s.pick.mapItem = '' } else if (!s.assetMap.has(item.value)) item.value = items.value[0]?.id ?? ''
-  build(); stage.light(1); fit(); if (seen.id === s.game.id && seen.w === map.value.w && seen.h === map.value.h) { stage.target.set(seen.x, stage.target.y, seen.z); stage.size = seen.size }
+  refort(); build(); stage.light(1); fit(); if (seen.id === s.game.id && seen.w === map.value.w && seen.h === map.value.h) { stage.target.set(seen.x, stage.target.y, seen.z); stage.size = seen.size }
   cursor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 8, 8).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .45, depthWrite: false })); cursor.visible = false; cursor.renderOrder = 3; stage.scene.add(cursor)
   cam = mapCamera({
     size: () => [map.value.w, map.value.h], paint: () => (tool.value !== 'move' || picking.value) && !space.value, keys: true,
     onDown: () => { before = clone(map.value); touched = new Set(); changed = taken = false; off.value = false; from = last = -1; salt = Math.floor(Math.random() * 9999) }, onPaint: apply,
-    onUp: () => { if (changed && before) { commit(before); s.game.updated = Date.now() } before = null },
+    onUp: () => { if (changed && before) { commit(before); s.game.updated = Date.now(); if (tool.value !== 'fort') refort() } before = null },
     onHover: (x, y) => { const i = tool.value === 'move' && !picking.value ? -1 : scene.pick(map.value, stage.ray(x, y)); cursor.visible = i >= 0; if (i >= 0) { drape(cursor, scene.relief, i % map.value.w + .5, ((i / map.value.w) | 0) + .5, draws.value && !picking.value && (shape.value === 'brush' || shape.value === 'line') && (tool.value !== 'item' || mixing.value) ? brush.value : 1) } },
   })
   stage.onFrame = dt => {
     scene.tick(dt)
     if (dirtyT) { scene.setTerrain(map.value); dirtyT = false }
-    if (dirtyI) { scene.showSpawn = !!(find(s.game, 'hero') ?? find(s.game, 'seek') ?? find(s.game, 'team')) || tool.value === 'mark'; scene.setItems(map.value, s.assetMap, s.baseLook(s.game) ?? s.assetMap.get('castle')); dirtyI = false }
+    if (dirtyI) { scene.showSpawn = !!(find(s.game, 'hero') ?? find(s.game, 'seek') ?? find(s.game, 'team')) || tool.value === 'mark'; scene.forts = forts.value.flatMap((f, i) => { const def = look(f); return def ? [{ cell: f.cell, def, size: fortSize(f.tier, f.rax, def.model), team: f.team, on: tool.value === 'fort' && i === held.value }] : [] }); scene.setItems(map.value, s.assetMap, s.baseLook(s.game) ?? s.assetMap.get('castle')); dirtyI = false }
   }
   addEventListener('keydown', key); addEventListener('keyup', keyup)
 })
 onBeforeUnmount(() => { Object.assign(seen, { id: s.game.id, x: stage.target.x, z: stage.target.z, size: stage.size, w: map.value.w, h: map.value.h }); removeEventListener('keydown', key); removeEventListener('keyup', keyup); cam.dispose(); scene.dispose(); stage.scene.remove(cursor); cursor.geometry.dispose(); stage.onFrame = null })
-watch(grid, v => { scene.showGrid = v; dirtyT = true }); watch(() => s.game.id, () => { dirtyT = dirtyI = true; fit() })
-watch(tool, () => (dirtyI = true)); watch(() => [s.data.settings.quality, ST.anime], () => { build(); stage.light(1) })
+watch(grid, v => { scene.showGrid = v; dirtyT = true }); watch(() => s.game.id, () => { refort(); dirtyT = dirtyI = true; fit() })
+watch(tool, () => { dirtyI = true; held.value = -1 }); watch(() => [s.data.settings.quality, ST.anime], () => { build(); stage.light(1) })
 </script>
 <template>
   <div class="relative h-full">
@@ -144,6 +160,7 @@ watch(tool, () => (dirtyI = true)); watch(() => [s.data.settings.quality, ST.ani
           <template v-if="tool === 'ground'"><button v-for="g in GROUNDS" :key="g.id" type="button" :aria-pressed="ground === g.id" class="flex h-11 shrink-0 items-center gap-2 rounded-xl px-2.5 text-[15px]" :class="ground === g.id ? 'slot-on font-semibold' : 'slot hover:bg-well-2'" @click="ground = g.id"><span class="size-7 rounded-xl ring-1 ring-rim ring-inset" :style="{ background: g.top }" />{{ g.name }}</button></template>
           <template v-else-if="tool === 'level'"><UiButton kind="ghost" :on="up" @click="up = true">Ko‘tarish</UiButton><UiButton kind="ghost" :on="!up" @click="up = false">Tushirish</UiButton></template>
           <template v-else-if="tool === 'item'"><button v-for="a in items" :key="a.id" type="button" :aria-pressed="picked(a.id)" :aria-label="a.name" :title="a.name" class="w-17 shrink-0 rounded-xl pb-1 text-center text-[12px] leading-tight short:w-14 short:pb-0" :class="picked(a.id) ? 'slot-on font-semibold' : 'slot hover:bg-well-2'" @click="toggleMix(a.id)"><img :src="assetThumb(a)" alt="" class="mx-auto size-13 object-contain short:size-10" draggable="false"><span class="block truncate px-1 short:hidden">{{ a.name }}</span></button></template>
+          <template v-else-if="tool === 'fort'"><UiButton kind="ghost" :on="both" @click="both = !both">Ikki tomonda birga</UiButton><UiButton kind="ghost" :disabled="!map.forts" @click="reset">Odatdagi joyiga</UiButton></template>
           <template v-else-if="tool === 'mark'"><UiButton v-for="m in MARKS" :key="m.id" kind="ghost" :on="mark === m.id" @click="mark = m.id">{{ m.name }}</UiButton></template>
         </div>
         <div class="flex justify-center gap-1" role="toolbar" aria-label="Asboblar">

@@ -24,9 +24,9 @@ const start = (g: Game) => { s.data.current = g.id; s.ask() }
 </script>
 <template>
   <div class="relative flex h-full flex-col overflow-hidden">
-    <img :src="manzara" alt="" class="absolute inset-0 size-full object-cover object-[62%_center] transition-opacity duration-300" :class="page !== 'home' && 'opacity-20'"><div class="absolute inset-0 bg-linear-to-t from-edge via-edge/25 to-edge/45 sm:bg-linear-to-r sm:from-edge sm:via-edge/55 sm:to-edge/10" />
+    <img :src="manzara" alt="" class="absolute inset-0 size-full object-cover object-[68%_center] sm:object-center transition-opacity duration-300" :class="page !== 'home' && 'opacity-20'"><div class="absolute inset-0 bg-linear-to-t from-edge via-edge/25 to-edge/45 sm:bg-linear-to-r sm:from-edge/85 sm:via-edge/25 sm:to-transparent" />
     <header class="relative flex items-center gap-2 px-3 py-3 lg:px-6 short:py-2">
-      <template v-if="page !== 'home'"><UiButton small :icon="ChevronLeft" label="Bosh sahifa" @click="page = 'home'" /><h1 class="mr-auto truncate text-[22px] leading-none lg:text-[26px]">{{ page === 'solo' ? 'Yakka o‘yin' : 'Redaktor' }}</h1></template><span v-else class="mr-auto" />
+      <template v-if="page !== 'home'"><UiButton small :icon="ChevronLeft" label="Bosh sahifa" @click="page = 'home'" /><h1 class="mr-auto truncate text-[22px] leading-none lg:text-[26px]">{{ page === 'solo' ? 'Yakka o‘yin' : 'Olamlar ustaxonasi' }}</h1></template><span v-else class="mr-auto" />
       <div v-if="page === 'home'" class="flex rounded-xl bg-edge/60 p-0.75" role="group" aria-label="Til"><button v-for="l in LANGS" :key="l.id" type="button" :lang="l.id" :title="l.name" :aria-label="l.name" :aria-pressed="LANG === l.id" class="h-8 w-9.5 rounded-[9px] text-[13px] font-semibold uppercase" :class="LANG === l.id ? 'bg-pick text-ink' : 'text-soft hover:text-pale'" @click="setLang(l.id)">{{ l.id }}</button></div>
       <FullButton small /><UiButton small :icon="Settings" label="Sozlamalar" @click="$emit('settings')" />
     </header>
@@ -36,7 +36,7 @@ const start = (g: Game) => { s.data.current = g.id; s.ask() }
       <nav aria-label="Bosh menyu" class="flex w-full flex-col gap-2.5 sm:w-80">
         <button type="button" class="menyu bg-sun! text-ink!" @click="page = 'solo'"><User :size="24" aria-hidden="true" />Yakka o‘yin</button>
         <button type="button" class="menyu" @click="s.online = true"><Users :size="24" aria-hidden="true" />Multiplayer</button>
-        <button type="button" class="mt-1 flex h-11 items-center gap-2 self-start px-1 text-[16px] text-soft hover:text-pale" @click="page = 'edit'"><Wrench :size="18" aria-hidden="true" />Redaktor</button>
+        <button type="button" class="mt-1 flex h-11 items-center gap-2 self-start px-1 text-[16px] text-soft hover:text-pale" @click="page = 'edit'"><Wrench :size="18" aria-hidden="true" />Olamlar ustaxonasi</button>
       </nav>
     </main>
 

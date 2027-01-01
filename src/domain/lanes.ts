@@ -1,22 +1,22 @@
 import { starterAssets } from './assets'
 import { isRanged } from './characters'
 import { kitOf, newHero, nextLearn, RUNES, skillPower, TEMPOS, type RuneId, type Tempo } from './kit'
-import { field, neighbours, PATH, walkable, WATER } from './map'
+import { awayStep, CORE, fortsOf, headStart, walkWay } from './forts'
+import { field, neighbours, PATH, walkable } from './map'
 import { AREA, FAR, type Sim, type Unit } from './sim'
 import type { AssetDef, Block, CharacterDef } from './types'
 
 /** Bino: minora (tier 1–3 yo‘lda, 4 yurak oldida), kazarma (rax: 0 piyoda, 1 kamonchi) yoki yurak (tier 5). lane: 0..2, qo‘rg‘on ichida −1. */
 export interface Fort { lane: number; tier: number; cell: number; def: AssetDef; range: number; rax?: 0 | 1 }
 interface Camp { cell: number; ids: number[]; size: number; boss: boolean }
-const num = (b: Block, k: string) => Number(b.p[k]), CORE = 5
+const num = (b: Block, k: string) => Number(b.p[k])
+/** Qo‘shin yurish tezligi: katta xaritada tezroq */ const TROOPSPEED = (m: { w: number; h: number }) => Math.max(m.w, m.h) > 80 ? 2.35 : 1.85
 /** Nishon chetigacha bo‘lgan masofa uchun: minora odamdan yo‘g‘on. */
 export const girth = (u: Unit) => u.fort ? u.fort.tier === CORE ? 1.35 : .8 : u.kind === 2 && u.ai === 'lane' ? .25 : 0
 /** Minora va yurak raqamlari: [jon, zarba]. */
 const TOWER = [[1500, 38], [1900, 46], [2200, 54], [2200, 60]], RAX = [1700, 1300]
 /** Qo‘shin: [jon, zarba, tajriba, oltin] – piyoda, kamonchi, arava. */
 const TROOP = [[110, 7, 62, 42], [66, 10, 41, 46], [150, 17, 88, 74]]
-/** 1- va 2-minora yo‘lning qaysi ulushida: qisqa yon yo‘l, o‘rta, uzun yon yo‘l. Yon yo‘llar atayin teng emas: biri xavfsiz, biri qiyin. */
-const LAY = [[.33, .21], [.37, .25], [.48, .25]]
 /** O‘rmon uyalari kichigidan qadimgisigacha: [nechta, jon, zarba, tajriba, oltin]. */
 const WILD = [[3, 60, 5, 26, 19], [2, 130, 10, 48, 42], [2, 230, 17, 88, 65], [2, 460, 30, 170, 125]]
 /** Ko‘rish masofasi: qahramon, qo‘shin, bino. */
@@ -34,7 +34,7 @@ export class Lanes {
   /** Qo‘yilgan kuzatuv fonuslari: raqibga ko‘rinmaydi */ wards: { x: number; y: number; z: number; team: 0 | 1; t: number }[] = []
   /** Minora yonidagi yo‘l katagi: bot o‘rmon tomonda qolib ketmay, yo‘lda kutadi */ private stands = new Map<number, number>()
   private stand(f: Unit) { let c = this.stands.get(f.id); if (c === undefined) { const m = this.s.map; c = f.fort!.cell; const h = this.s.center(f.team ? m.start : m.spawn); let bd = 1e9; for (let i = 0; i < m.w * m.h; i++) if (m.ground[i] === PATH && walkable(m, i, this.s.blocked)) { const X = i % m.w + .5, Z = ((i / m.w) | 0) + .5, d = Math.hypot(X - f.x, Z - f.z) + Math.hypot(X - h.x, Z - h.z) * .3 + neighbours(m, i).filter(n => m.ground[n] !== PATH).length; if (d < bd) { bd = d; c = i } } this.stands.set(f.id, c) } return c }
-  private to = new Map<number, Int16Array>(); private camps: Camp[] = []; private queue: { t: number; def: CharacterDef; team: 0 | 1; lane: number; kind: number; up: number }[] = []; private runeT: number; private wildT: number; private bossT = 0; private lookT = 0; private doors: number[][] = [[], []]; private meet: [number, number] = [-1, -1]; private meetT = 90; private calm = new Map<number, boolean>(); private calmT = 0
+  private to = new Map<number, Int16Array>(); private camps: Camp[] = []; private queue: { t: number; def: CharacterDef; team: 0 | 1; lane: number; kind: number; up: number }[] = []; private runeT: number; private wildT: number; private bossT = 0; private lookT = 0; private doors: number[][] = [[], []]; private late: [number, number][] = []; private meet: [number, number] = [-1, -1]; private meetT = 90; private calm = new Map<number, boolean>(); private calmT = 0
   constructor(private s: Sim, private b: Block, defs: (k: string) => CharacterDef[], assets: Map<string, AssetDef>) {
     const m = s.map, A = m.spawn, B = m.start; this.ready = this.timer = this.runeT = num(b, 'first'); this.T = TEMPOS[b.p.pace === 'full' ? 'full' : 'fast']; this.wildT = this.ready + this.T.wild0; this.sight = [new Uint8Array(m.w * m.h), new Uint8Array(m.w * m.h)]
     /* Yurak va minoralar: uchinchi minora qo‘rg‘on ichida, tepalikda, kazarmalar darrov orqasida */ const own = (id: string) => assets.get(id) ?? starterAssets().find(a => a.id === id)!; this.cart = own('ballista')
@@ -43,18 +43,11 @@ export class Lanes {
     this.pool = { blue: defs('blue'), red: defs('red'), bfoot: defs('bfoot'), rfoot: defs('rfoot'), bbow: defs('bbow'), rbow: defs('rbow'), wild: defs('wild'), boss: defs('boss') }
     this.machine = this.dummy('arava', 'Qamal aravasi', 150, 10, 30)
     if (A < 0 || B < 0) return
-    const set = (b.p.forts as string[]).map(i => assets.get(i)).filter(a => !!a?.tower) as AssetDef[], look = assets.get(b.p.core as string) ?? [...assets.values()].find(a => a.kind === 'castle'), barn = own('kazarma'), K = Math.max(m.w, m.h) / 64
-    for (const team of [0, 1] as const) {
-      const home = s.center(team ? B : A), away = (P: number[], R: number) => { const k = P.findIndex(c => { const q = s.center(c); return Math.hypot(q.x - home.x, q.z - home.z) >= R * K }); return k < 0 ? Math.round(P.length * .1) : k }
-      const mid = this.walk(team ? [...this.routes[this.routes.length >> 1]].reverse() : this.routes[this.routes.length >> 1]), h = s.center(mid[away(mid, 12)] ?? mid[0]), dx = h.x - home.x, dz = h.z - home.z, l = Math.hypot(dx, dz) || 1, at = (d: number, q: number) => this.free(home.x + (dx * d + dz * q) / l, home.z + (dz * d - dx * q) / l)
-      if (look) this.cores[team] = this.raise(team, -1, CORE, at(5 * K, 0), look)
-      if (set.length) for (const q of [-1.35, 1.35]) this.raise(team, -1, 4, at(6.1 * K, q * K), set[set.length - 1])
-      this.routes.forEach((r, lane) => {
-        const P = this.walk(team ? [...r].reverse() : r); this.doors[team][lane] = P[away(P, 8)] ?? P[0]
-        if (set.length) for (let tier = 1; tier < 4; tier++) { const c = this.middle(P, tier === 3 ? away(P, 10.9) : Math.round(P.length * LAY[lane === 1 || this.routes.length !== 3 ? 1 : (lane === 0) === (team === 0) ? 0 : 2][tier - 1])); if (c >= 0) this.raise(team, lane, tier, c, set[Math.min(tier, set.length) - 1]) }
-        for (const k of [0, 1] as const) { const c = this.side(P, away(P, 8.7), k ? -1 : 1); if (c >= 0) this.raise(team, lane, 3, c, barn, k) }
-      })
-    }
+    const set = (b.p.forts as string[]).map(i => assets.get(i)).filter(a => !!a?.tower) as AssetDef[], look = assets.get(b.p.core as string) ?? [...assets.values()].find(a => a.kind === 'castle'), barn = own('kazarma'), P = this.routes.map(r => walkWay(m, r))
+    for (const team of [0, 1] as const) this.routes.forEach((_, lane) => { const W = team ? [...P[lane]].reverse() : P[lane]; this.doors[team][lane] = W[awayStep(m, W, 8)] ?? W[0] })
+    for (const f of fortsOf(m, !!set.length)) { const d = f.tier === CORE ? look : f.rax !== undefined ? barn : f.tier === 4 ? set[set.length - 1] : set[Math.min(f.tier, set.length) - 1]; if (!d) continue; const u = this.raise(f.team, f.lane, f.tier, f.cell, d, f.rax); if (f.tier === CORE) this.cores[f.team] = u }
+    // Ikki tomon qo‘shini birinchi minoralarining qoq o‘rtasida uchrashadi: yo‘li qisqasi biroz kechroq chiqadi
+    this.late = this.routes.map((_, lane) => { const t1 = ([0, 1] as const).map(t => this.forts.find(f => f.team === t && f.fort!.lane === lane && f.fort!.tier === 1)?.fort!.cell ?? -1); return t1[0] < 0 || t1[1] < 0 ? [0, 0] : headStart(m, P[lane], [this.doors[0][lane], this.doors[1][lane]], t1 as [number, number]).map(d => d / TROOPSPEED(m)) as [number, number] })
     this.camps = [...(m.camps ?? []).map((cell, i) => ({ cell, ids: [], size: m.sizes?.[i] ?? i % 3, boss: false })), ...(m.pit !== undefined && m.pit >= 0 ? [{ cell: m.pit, ids: [], size: 3, boss: true }] : [])]; for (const c of this.camps) if (c.boss) this.fill(c)
     // Har jamoaning o‘yinchidan bo‘sh o‘rinlarini bot qahramonlar egallaydi: ikki chekka yo‘lga ikkitadan, o‘rtaga bittadan
     const order = this.routes.length === 3 ? [[1], [1, 0], [0, 2, 1], [0, 2, 1, 2], [0, 2, 1, 2, 0]][Math.min(5, num(b, 'size')) - 1] : this.routes.map((_, i) => i)
@@ -66,26 +59,6 @@ export class Lanes {
   private raise(team: 0 | 1, lane: number, tier: number, cell: number, def: AssetDef, rax?: 0 | 1) {
     const s = this.s, T = def.tower, core = tier === CORE, [hp, dmg] = core ? [num(this.b, 'hp'), 0] : rax !== undefined ? [RAX[rax], 0] : TOWER[tier - 1], c = this.dummy(`fort-${def.id}-${tier}-${rax ?? 't'}`, rax === undefined ? def.name : rax ? 'Kamonchilar kazarmasi' : 'Piyodalar kazarmasi', core || rax !== undefined ? hp : Math.round(hp * Math.sqrt((def.hp ?? 150) / 150)), T && !core ? Math.round(dmg * (.6 + .4 * T.damage / 13)) : 0, core ? 20 : Math.max(20, def.armor ?? 0)), u = s.unit(c, cell, 1, team, 'fort')
     u.max = u.hp = c.stats.hp; u.dmg = c.stats.damage; u.fort = { lane, tier, cell, def, rax, range: core || rax !== undefined ? 0 : Math.max(4.2, (T?.range ?? 3) + .9) }; u.home = cell; s.blocked[cell] = 1; s.map.items[cell] = null; s.units.push(u); this.forts.push(u); return u
-  }
-  /** Bir nuqtadan ikkinchisiga yurib o‘tiladigan kataklar. */
-  private walk(r: number[]) { const m = this.s.map, o = [r[0]]; for (let k = 1; k < r.length; k++) { const f = field(m, r[k], false); let c = o.at(-1)!; for (let g = 0; g < 400 && f[c] > 0; g++) { c = this.s.next(f, c); if (c < 0) break; o.push(c) } } return o }
-  /** Boshqa binoga yopishmagan eng yaqin bo‘sh katak. */
-  private free(x: number, z: number) { const m = this.s.map; let c = m.spawn, bs = 1e9; for (let i = 0; i < m.w * m.h; i++) { const X = i % m.w + .5, Z = ((i / m.w) | 0) + .5, q = Math.hypot(X - x, Z - z) + (this.forts.some(f => Math.hypot(f.x - X, f.z - Z) < 1.6) ? 9 : 0); if (q < bs && walkable(m, i, this.s.blocked)) { bs = q; c = i } } return c }
-  /** Minora joyi: yo‘lning qoq o‘rtasi, ikki yonidan o‘tsa bo‘ladi. Yo‘l tor bo‘lsa, chetida turadi. */
-  private middle(P: number[], k: number) {
-    const m = this.s.map, w = m.w, p = P[Math.min(P.length - 1, k)], x = p % w, z = (p / w) | 0, road = (X: number, Z: number) => X >= 0 && Z >= 0 && X < w && Z < m.h && m.ground[Z * w + X] === PATH && walkable(m, Z * w + X, this.s.blocked)
-    const room = (X: number, Z: number) => { for (let r = 1; r < 5; r++) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) if (Math.max(Math.abs(a), Math.abs(b)) === r && Math.hypot(a, b) < r + .5 && !road(X + a, Z + b)) return Math.hypot(a, b); return 5 }
-    let best = -1, bs = -1e9; for (let Z = z - 4; Z <= z + 4; Z++) for (let X = x - 4; X <= x + 4; X++) { if (!road(X, Z)) continue; const q = room(X, Z), v = q * 2 - Math.hypot(X - x, Z - z) * .6; if (q >= 2 && v > bs) { bs = v; best = Z * w + X } }
-    return best < 0 ? this.side(P, k) : best
-  }
-  /** Yo‘l chetidagi bino joyi: yo‘lni to‘smaydi, lekin undan uzoq ham emas. way – yo‘lning qaysi yonida. */
-  private side(P: number[], k: number, way = 0) {
-    const m = this.s.map, w = m.w, p = P[Math.min(P.length - 1, k)], x = p % w, z = (p / w) | 0, a = P[Math.max(0, k - 5)], b = P[Math.min(P.length - 1, k + 5)], dx = b % w - a % w, dz = ((b / w) | 0) - ((a / w) | 0), l = Math.hypot(dx, dz) || 1; let best = -1, bs = 1e9
-    for (let Z = z - 4; Z <= z + 4; Z++) for (let X = x - 4; X <= x + 4; X++) {
-      const c = Z * w + X; if (X < 1 || Z < 1 || X >= w - 1 || Z >= m.h - 1 || m.ground[c] === WATER || this.s.blocked[c]) continue
-      const on = m.ground[c] === PATH || neighbours(m, c).some(q => m.ground[q] === PATH) ? 0 : 1.2, along = Math.abs((X - x) * dx + (Z - z) * dz) / l, d = Math.hypot(X - x, Z - z), off = ((X - x) * dz - (Z - z) * dx) / l, v = Math.abs(d - 2.1) + along * .8 + on + (m.ground[c] === PATH ? 9 : 0) + (m.items[c] ? .6 : 0) + Math.abs(m.level[c] - m.level[p]) * 2 + (walkable(m, c) || neighbours(m, c).some(q => walkable(m, q)) ? 0 : 5) + (way && off * way < 1 ? 6 : 0) + (this.forts.some(f => Math.hypot(f.x - X - .5, f.z - Z - .5) < 1.7) ? 8 : 0); if (v < bs) { bs = v; best = c }
-    }
-    return best
   }
   /** Har nishon uchun masofalar maydoni. Katta xaritada joy ko‘p oladi, shuning uchun eng ko‘p ishlatilgani qoladi. */
   private path(cell: number) { let f = this.to.get(cell); if (f) this.to.delete(cell); else { f = field(this.s.map, cell, false, this.s.blocked); if (this.to.size > 160) this.to.delete(this.to.keys().next().value!) } this.to.set(cell, f); return f }
@@ -128,7 +101,7 @@ export class Lanes {
     if ((this.timer -= dt) <= 0) { if (!this.n) for (const p of s.players) p.picked = true; this.timer = T.gap; this.n++; for (const team of [0, 1] as const) this.routes.forEach((_, lane) => this.muster(team, lane)) }
     if (this.queue.length) this.queue = this.queue.filter(q => {
       if ((q.t -= dt) > 0) return true
-      const u = s.unit(q.def, this.doors[q.team][q.lane] ?? (q.team ? this.routes[q.lane].at(-1)! : this.routes[q.lane][0]), 1, q.team, 'lane'), k = this.power(), D = q.team ? { hp: s.hard.hp ** .2, dmg: s.hard.dmg ** .2 } : { hp: 1, dmg: 1 }, [hp, dmg] = TROOP[q.kind]; u.max = u.hp = Math.round(hp * k * D.hp * [1, 1.6, 2.4][q.up]); u.dmg = dmg * k * D.dmg * [1, 1.5, 2.2][q.up]; u.speed = Math.max(s.map.w, s.map.h) > 80 ? 2.35 : 1.85; u.lane = q.lane; u.kind = q.kind; u.super = q.up; s.units.push(u); return false
+      const u = s.unit(q.def, this.doors[q.team][q.lane] ?? (q.team ? this.routes[q.lane].at(-1)! : this.routes[q.lane][0]), 1, q.team, 'lane'), k = this.power(), D = q.team ? { hp: s.hard.hp ** .2, dmg: s.hard.dmg ** .2 } : { hp: 1, dmg: 1 }, [hp, dmg] = TROOP[q.kind]; u.max = u.hp = Math.round(hp * k * D.hp * [1, 1.6, 2.4][q.up]); u.dmg = dmg * k * D.dmg * [1, 1.5, 2.2][q.up]; u.speed = TROOPSPEED(s.map); u.lane = q.lane; u.kind = q.kind; u.super = q.up; s.units.push(u); return false
     })
     if ((this.wildT -= dt) <= 0) { this.wildT = T.wild; for (const c of this.camps) if (!c.boss && !s.units.some(u => u.dead < 0 && (c.ids.includes(u.id) || (u.team !== 2 && Math.hypot(u.x - c.cell % s.map.w - .5, u.z - ((c.cell / s.map.w) | 0) - .5) < 3)))) this.fill(c) }
     const B = this.camps.find(c => c.boss); if (B && !s.units.some(u => B.ids.includes(u.id) && u.dead < 0)) { if (this.bossT <= 0) this.bossT = T.boss[0] + s.time % 1 * (T.boss[1] - T.boss[0]); else if ((this.bossT -= dt) <= 0) this.fill(B) }
@@ -147,8 +120,8 @@ export class Lanes {
   }
   /** Bitta yo‘lga navbatdagi qo‘shin: piyodalar, kamonchi, ba’zan arava. Raqib kazarmasi qulagan bo‘lsa kuchliroq. */
   private muster(team: 0 | 1, lane: number) {
-    const foot = this.pool[team ? 'rfoot' : 'bfoot'], bow = this.pool[team ? 'rbow' : 'bbow'], k = num(this.b, 'troop') + Math.min(2, Math.floor(this.age / 60 / this.T.more)), foe = 1 - team, has = this.forts.some(f => f.fort!.rax !== undefined), up = (r: 0 | 1) => !has ? 0 : this.mega[foe] ? 2 : this.down(foe, lane, 3, r) ? 1 : 0; let t = 0
-    const add = (L: CharacterDef[], kind: number, u: number) => { if (L.length) { this.queue.push({ t, def: L[this.n % L.length], team, lane, kind, up: u }); t += .5 } }
+    const foot = this.pool[team ? 'rfoot' : 'bfoot'], bow = this.pool[team ? 'rbow' : 'bbow'], k = num(this.b, 'troop') + Math.min(2, Math.floor(this.age / 60 / this.T.more)), wait = this.late[lane]?.[team] ?? 0, foe = 1 - team, has = this.forts.some(f => f.fort!.rax !== undefined), up = (r: 0 | 1) => !has ? 0 : this.mega[foe] ? 2 : this.down(foe, lane, 3, r) ? 1 : 0; let t = 0
+    const add = (L: CharacterDef[], kind: number, u: number) => { if (L.length) { this.queue.push({ t: t + wait, def: L[this.n % L.length], team, lane, kind, up: u }); t += .5 } }
     for (let i = 0; i < k; i++) add(foot, 0, up(0)); add(bow.length ? bow : foot, bow.length ? 1 : 0, up(1)); if (this.n % this.T.cart === 0) add([this.machine], 2, this.mega[foe] ? 1 : 0)
   }
   /** Qo‘shini eng oldinga o‘tgan yo‘l: bot qahramonlar o‘sha yerga yig‘iladi. */

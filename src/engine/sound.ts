@@ -3,7 +3,7 @@ import type { Fx } from '../domain/sim'
 
 /** Hamma ovoz haqiqiy yozuvlardan (public/sounds, manbalari README da). Har biri birinchi kerak bo‘lganda yoki oldindan yuklanadi. */
 type Sfx = Exclude<Fx['type'], 'warn'> | 'win' | 'lose' | 'click' | 'no' | 'step'
-export type Mood = 'off' | 'menu' | 'calm' | 'battle' | 'night' | 'sneak'
+export type Mood = 'off' | 'menu' | 'calm' | 'battle' | 'night' | 'sneak' | 'tale'
 /** files: tasodifan biri olinadi; v: balandligi; gap: shu tur necha ms da bir marta chalinadi; vary: tezligi qancha o‘ynaydi (takror zeriktirmasin). */
 const BANK: Record<Sfx, { files: string[]; v: number; gap?: number; vary?: number; rate?: number }> = {
   cast: { files: ['power'], v: .32, gap: 160, vary: .08, rate: .72 }, hit: { files: ['hit1', 'hit2', 'hit3'], v: .34, gap: 80, vary: .16 }, die: { files: ['die1', 'die2', 'die3'], v: .3, gap: 130, vary: .18 }, boom: { files: ['boom'], v: .7, gap: 110, vary: .14 }, shoot: { files: ['shoot1', 'shoot2', 'shoot3'], v: .3, gap: 80, vary: .14 }, swing: { files: ['swing1', 'swing2', 'swing3'], v: .32, gap: 80, vary: .12 },
@@ -13,7 +13,7 @@ const BANK: Record<Sfx, { files: string[]; v: number; gap?: number; vary?: numbe
   win: { files: ['win'], v: .75 }, lose: { files: ['lose'], v: .65 }, click: { files: ['click'], v: .3, gap: 40 }, no: { files: ['no'], v: .35, gap: 120 }, step: { files: ['step1', 'step2', 'step3'], v: .16, gap: 170, vary: .12 },
 }
 /** Musiqa va tabiat fon ovozi. Jangda tabiat pasayadi. */
-const TRACK: Record<Exclude<Mood, 'off'>, { mus: string; amb: string; v: number; a: number }> = { menu: { mus: 'mus-bosh', amb: 'kunduz', v: .8, a: .35 }, calm: { mus: 'mus-tinch', amb: 'kunduz', v: .6, a: .8 }, battle: { mus: 'mus-jang', amb: 'kunduz', v: .7, a: .25 }, night: { mus: 'mus-tun', amb: 'tun', v: .7, a: .8 }, sneak: { mus: 'mus-tun', amb: 'kunduz', v: .7, a: .8 } }
+const TRACK: Record<Exclude<Mood, 'off'>, { mus: string; amb: string; v: number; a: number }> = { menu: { mus: 'mus-bosh', amb: 'kunduz', v: .8, a: .35 }, calm: { mus: 'mus-tinch', amb: 'kunduz', v: .6, a: .8 }, battle: { mus: 'mus-jang', amb: 'kunduz', v: .7, a: .25 }, night: { mus: 'mus-tun', amb: 'tun', v: .7, a: .8 }, sneak: { mus: 'mus-tun', amb: 'kunduz', v: .7, a: .8 }, tale: { mus: 'mus-ertak', amb: 'kunduz', v: .62, a: .45 } }
 
 let ac: AudioContext | null = null, sfx: GainNode, mus: GainNode, amb: GainNode, sv = .7, mv = .35, mood: Mood = 'off', live = 0
 const last: Record<string, number> = {}, short = new Map<string, AudioBuffer>()

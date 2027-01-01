@@ -1787,5 +1787,16 @@
 "Buyumlar": "Предметы",
 "Daraja": "Уровень",
 "O‘zi ishlaydigan xususiyati": "Пассивное свойство",
-"keyingi: {0}-bosqich": "дальше: ступень {0}"
+"keyingi: {0}-bosqich": "дальше: ступень {0}",
+"Olamlar ustaxonasi": "Кузница миров",
+"Ustaxona bo‘limlari": "Разделы кузницы",
+"Kristall minorasi": "Башня кристалла",
+"{0}-minora": "Башня {0}",
+"Ikki tomonda birga": "Двигать обе стороны",
+"Odatdagi joyiga": "Обычные места",
+"{0}: yangi joyiga suring yoki o‘sha joyni bosing.": "{0}: перетащите на новое место или нажмите на него.",
+"Binoni bosib ushlang va yangi joyiga suring.": "Нажмите на здание и перетащите его.",
+"1 dan 7 gacha": "от 1 до 7",
+"Istehkom": "Крепость",
+"Kenney “Impact Sounds”, “Interface Sounds” (CC0). Musiqa: OpenGameArt, CC0. Bosh sahifa rasmi va uch yo‘l jangi musiqasi: ElevenLabs. 3D modellar: mint.gg va Poly Haven, CC0.": "Kenney “Impact Sounds”, “Interface Sounds” (CC0). Музыка: OpenGameArt, CC0. Картинка главной страницы и музыка битвы на трёх линиях: ElevenLabs. 3D-модели: mint.gg и Poly Haven, CC0."
 }

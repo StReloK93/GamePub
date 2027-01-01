@@ -26,6 +26,6 @@ async function open(e: Event) { const f = (e.target as HTMLInputElement).files?.
       <UiButton class="w-full" :icon="Gauge" @click="emit('close'); s.play(true)">Shu qurilmani sinash (13 soniya)</UiButton>
       <UiButton v-if="!sure" kind="danger" class="w-full" @click="sure = true">Hammasini boshidan boshlash</UiButton><template v-else><p class="pt-2">Barcha kartalaringiz o‘chadi, boshlang‘ich to‘plam qaytadi.</p><div class="flex gap-2"><UiButton kind="danger" class="flex-1" @click="s.reset(); emit('close')">Ha, o‘chirilsin</UiButton><UiButton class="flex-1" @click="sure = false">Yo‘q</UiButton></div></template></div>
     <div v-else class="text-[14px] text-soft"><p>Ovozlar: “Oculus Audio Pack 01” by Oculus VR, LLC (<a class="underline" href="https://developers.meta.com/vr/downloads/package/oculus-audio-pack-1/" target="_blank" rel="noopener">manba</a>), licensed under <a class="underline" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Files renamed to the UCS naming convention; OGG previews transcoded from the original WAVs. Kesib, birlashtirib, MP3 ga o‘girdik.</p>
-      <p class="mt-1.5">Kenney “Impact Sounds”, “Interface Sounds” (CC0). Musiqa: OpenGameArt, CC0. 3D modellar: mint.gg va Poly Haven, CC0.</p></div>
+      <p class="mt-1.5">Kenney “Impact Sounds”, “Interface Sounds” (CC0). Musiqa: OpenGameArt, CC0. Bosh sahifa rasmi va uch yo‘l jangi musiqasi: ElevenLabs. 3D modellar: mint.gg va Poly Haven, CC0.</p></div>
   </UiModal>
 </template>

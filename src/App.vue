@@ -48,7 +48,7 @@ const VIEWS: Record<View, Component> = { games: GamesView, characters: Character
       </header>
       <main class="min-h-0 flex-1"><p v-if="s.view === 'play' && !loaded" class="fixed inset-0 z-30 grid place-items-center bg-table text-xl text-soft" role="status">Yuklanmoqda…</p><component :is="VIEWS[s.view]" v-else :key="s.view + (s.view === 'assets' || s.view === 'characters' || s.view === 'items' ? s.game.id : '')" v-bind="s.view === 'games' ? { onSettings: () => (settings = true) } : {}" /></main>
     </div>
-    <nav v-if="s.editing" aria-label="Redaktor bo‘limlari" class="z-20 flex shrink-0 gap-1 border-rim board p-1.5 pb-2 thin:border-t wide:w-28 wide:flex-col wide:gap-2.5 wide:border-r wide:p-2.5 short:w-21 short:gap-1 short:p-1.5">
+    <nav v-if="s.editing" aria-label="Ustaxona bo‘limlari" class="z-20 flex shrink-0 gap-1 border-rim board p-1.5 pb-2 thin:border-t wide:w-28 wide:flex-col wide:gap-2.5 wide:border-r wide:p-2.5 short:w-21 short:gap-1 short:p-1.5">
       <button v-for="n in NAV" :key="n.id" type="button" :aria-current="s.view === n.id ? 'page' : undefined" class="display flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11.5px] thin:h-15 sm:text-[14px] wide:h-20 wide:flex-none short:h-auto short:min-h-0 short:flex-1 short:text-[12px]" :class="s.view === n.id ? 'gbtn-on' : 'gbtn-ghost'" @click="s.go(n.id)"><GIcon :i="n.icon" :size="25" />{{ n.name }}</button>
     </nav>
     <SettingsModal v-if="settings" @close="settings = false" />

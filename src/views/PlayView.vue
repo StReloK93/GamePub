@@ -308,7 +308,7 @@ function frame(dt: number) {
   stage.slack = pc.value ? stage.size * .24 : 0
   if (pc.value && !paused.value && !halt.value) { const E = 12, A = (k: string) => +keys.has('Arrow' + k), on = edge.on && !whither.value, ex = (on ? edge.x < E ? -1 : edge.x > stage.w - E ? 1 : 0 : 0) || (tapM.value ? A('Right') - A('Left') : 0), ey = (on ? edge.y < E ? -1 : edge.y > stage.h - E ? 1 : 0 : 0) || (tapM.value ? A('Down') - A('Up') : 0); if (ex || ey) { freeCam.value = true; stage.pan(-ex * stage.h * .9 * dt, -ey * stage.h * .9 * dt, S.map.w, S.map.h) } }
   const u = unit(); if (u && !freeCam.value) { const k = 1 - Math.exp(-dt * 6); const v = look2(u); stage.target.x += (v.x - stage.target.x) * k; stage.target.z += (v.z - stage.target.z) * k; stage.target.y += (u.y + .4 - stage.target.y) * k }
-  if (S.result && !ended) { ended = true; sync(); finish(); music('off'); play(hud.result === 'lose' ? 'lose' : 'win') } else if (!S.result) music(s.stress ? 'off' : S.has.seek ? 'sneak' : S.day < .5 ? 'night' : S.enemies ? 'battle' : 'calm')
+  if (S.result && !ended) { ended = true; sync(); finish(); music('off'); play(hud.result === 'lose' ? 'lose' : 'win') } else if (!S.result) music(s.stress ? 'off' : S.lanes ? 'tale' : S.has.seek ? 'sneak' : S.day < .5 ? 'night' : S.enemies ? 'battle' : 'calm')
   for (const f of S.fx) if (f.type === 'die' && (S.has.gold || S.has.shop && f.by === me) && f.s !== 9) loot('coin', 'gold', f.x, f.y, f.z); else if (f.type === 'coin') loot('chest', 'gems', f.x, f.y, f.z)
     else if (f.type === 'pick' && f.color) loot(f.color === '#a9744a' ? 'wood' : f.color === '#b4bcc2' ? 'stone' : 'meat', f.color === '#a9744a' ? 'wood' : f.color === '#b4bcc2' ? 'stone' : 'food', f.x, f.y, f.z)
   if (S.lanes) shouts()
