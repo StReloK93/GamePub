@@ -1,3 +1,4 @@
+import { charModel } from '../domain/models'
 import type { CharacterDef } from '../domain/types'
 import { B, type Metrics } from './anims'
 import { Geo, shade, tint, type Bind, type Ring } from './geo'
@@ -9,11 +10,12 @@ const HS = .6
 const TX = .8, TZ = .8, MAIL = '#767b82', LAME = '#686c73', LEATHER = '#4a3527'
 const HUNCH: Partial<Record<CharacterDef['race'], number>> = { orc: .2, zombie: .16, skeleton: .12, bear: .1 }
 export const metrics = (d: CharacterDef): Metrics => {
+  const r = charModel(d); if (r) { const h = d.body.height, w = d.body.width * h, m = r.m; return { ...m, hip: m.hip * h, neck: m.neck * h, shoulder: m.shoulder * h, elbow: m.elbow * h, hand: m.hand * h, knee: m.knee * h, armX: m.armX * w, legX: m.legX * w } }
   const H = d.body.height, W = d.body.width, hip = .8 * H, neck = hip + .57 * (.35 + .65 * H), shoulder = neck - .085
   return { hip, neck, shoulder, elbow: shoulder - .29 * H, hand: shoulder - .56 * H, armX: .2 * W + .038, legX: .098 * W, knee: hip * .52, ground: 0, hunch: HUNCH[d.race] ?? 0, wide: Math.max(0, W - .95) * .3, reach: d.race === 'zombie' && d.weapon === 'none' }
 }
 export const isPole = (d: CharacterDef) => d.weapon === 'spear' || d.weapon === 'staff'
-export const characterHeight = (d: CharacterDef) => metrics(d).neck + .6 * HS * d.body.head
+export const characterHeight = (d: CharacterDef) => { const r = charModel(d), n = metrics(d).neck; return r ? n + (r.h - r.m.neck) * d.body.height * d.body.head : n + .6 * HS * d.body.head }
 
 const EYE: Partial<Record<CharacterDef['race'], string>> = { elf: '#2f8f5b', cat: '#c9a21d', rabbit: '#a2435c', bear: '#5b3a22' }
 const DARK = '#1c1a24', WHITE = '#ffffff'

@@ -6,8 +6,8 @@ export const BONES = 15, FRAMES = 48
 export interface Metrics { hip: number; neck: number; shoulder: number; elbow: number; hand: number; armX: number; legX: number; knee: number; ground: number; /** Qomat: 0 = tik, .3 = bukchaygan */ hunch: number; /** Qo‘llari yonga qancha ochiq */ wide: number; /** Zombi kabi qo‘lini oldinga cho‘zib yuradi */ reach: boolean }
 export type AnimId = 'idle' | 'walk' | 'run' | 'attack' | 'shoot' | 'cast' | 'hit' | 'die' | 'jump' | 'dance' | 'cheer' | 'work' | 'sneak'
 export const ANIMS: { id: AnimId; name: string; time: number; loop: boolean }[] = [
-  { id: 'idle', name: 'Turish', time: 4.2, loop: true }, { id: 'walk', name: 'Yurish', time: 1, loop: true }, { id: 'run', name: 'Yugurish', time: .62, loop: true },
-  { id: 'attack', name: 'Zarba', time: .6, loop: false }, { id: 'shoot', name: 'Otish', time: .8, loop: false }, { id: 'cast', name: 'Sehr', time: .9, loop: false },
+  { id: 'idle', name: 'Turish', time: 4.2, loop: true }, { id: 'walk', name: 'Qadam', time: 1, loop: true }, { id: 'run', name: 'Yugurish', time: .62, loop: true },
+  { id: 'attack', name: 'Urish', time: .6, loop: false }, { id: 'shoot', name: 'Otish', time: .8, loop: false }, { id: 'cast', name: 'Sehr', time: .9, loop: false },
   { id: 'jump', name: 'Sakrash', time: .9, loop: false }, { id: 'hit', name: 'Zarba yeyish', time: .4, loop: false }, { id: 'die', name: 'Yiqilish', time: 1, loop: false },
   { id: 'dance', name: 'Raqs', time: 1.2, loop: true }, { id: 'cheer', name: 'Quvonish', time: .8, loop: true }, { id: 'work', name: 'Ishlash', time: 1, loop: true }, { id: 'sneak', name: 'Poylash', time: 1.4, loop: true },
 ]

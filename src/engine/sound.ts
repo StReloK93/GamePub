@@ -1,64 +1,66 @@
+import inline from 'virtual:sounds'
 import type { Fx } from '../domain/sim'
 
-/** Hamma ovoz va musiqa shu yerda koddan yasaladi, audio fayl yo‘q. */
-let ac: AudioContext | null = null, sfx: GainNode, mus: GainNode, noise: AudioBuffer
-let sv = .7, mv = .35, timer = 0, beat = 0, nextAt = 0, mood: Mood = 'off'
-const last: Record<string, number> = {}
-export type Mood = 'off' | 'calm' | 'battle' | 'night' | 'sneak'
+/** Hamma ovoz haqiqiy yozuvlardan (public/sounds, manbalari README da). Har biri birinchi kerak bo‘lganda yoki oldindan yuklanadi. */
+type Sfx = Exclude<Fx['type'], 'warn'> | 'win' | 'lose' | 'click' | 'no' | 'step'
+export type Mood = 'off' | 'menu' | 'calm' | 'battle' | 'night' | 'sneak'
+/** files: tasodifan biri olinadi; v: balandligi; gap: shu tur necha ms da bir marta chalinadi; vary: tezligi qancha o‘ynaydi (takror zeriktirmasin). */
+const BANK: Record<Sfx, { files: string[]; v: number; gap?: number; vary?: number; rate?: number }> = {
+  hit: { files: ['hit1', 'hit2', 'hit3'], v: .34, gap: 80, vary: .16 }, die: { files: ['die1', 'die2', 'die3'], v: .3, gap: 130, vary: .18 }, boom: { files: ['boom'], v: .7, gap: 110, vary: .14 }, shoot: { files: ['shoot1', 'shoot2', 'shoot3'], v: .3, gap: 80, vary: .14 }, swing: { files: ['swing1', 'swing2', 'swing3'], v: .32, gap: 80, vary: .12 },
+  bolt: { files: ['bolt'], v: .24, gap: 180, vary: .14, rate: 1.25 }, coin: { files: ['coin'], v: .34, gap: 140, vary: .08 }, build: { files: ['build'], v: .6, vary: .06 }, base: { files: ['base'], v: .8, gap: 260, vary: .06 }, ruin: { files: ['ruin'], v: .85, gap: 200, vary: .06 }, chop: { files: ['chop1', 'chop2'], v: .55, gap: 90, vary: .1 }, pick: { files: ['pick'], v: .45, gap: 90, vary: .1 }, eat: { files: ['eat'], v: .5 },
+  found: { files: ['found'], v: .6 }, wave: { files: ['wave'], v: .55, gap: 1500 }, level: { files: ['level'], v: .5, gap: 400 }, power: { files: ['power'], v: .4 }, boss: { files: ['boss'], v: .8, gap: 2000, rate: .88 }, dash: { files: ['dash'], v: .4, vary: .06 }, spin: { files: ['spin'], v: .55 }, heart: { files: ['heart'], v: .4, gap: 200 }, xp: { files: ['xp'], v: .1, gap: 90 },
+  gold: { files: ['coin'], v: .3, gap: 90, vary: .08, rate: 1.15 }, loot: { files: ['power'], v: .45 }, buy: { files: ['coin'], v: .5, rate: .85 }, miss: { files: ['dash'], v: .16, gap: 150, vary: .1, rate: 1.4 }, nova: { files: ['shoot1'], v: .6, rate: .6 }, quake: { files: ['boom'], v: .9, rate: .8 }, heal: { files: ['heart'], v: .5 }, burn: { files: ['hit1'], v: .06, gap: 260, vary: .2, rate: .7 }, quest: { files: ['level'], v: .5, rate: 1.15 }, lamp: { files: ['level'], v: .5, rate: .9 }, curse: { files: ['ruin'], v: .5, gap: 300, rate: 1.3 },
+  win: { files: ['win'], v: .75 }, lose: { files: ['lose'], v: .65 }, click: { files: ['click'], v: .3, gap: 40 }, no: { files: ['no'], v: .35, gap: 120 }, step: { files: ['step1', 'step2', 'step3'], v: .16, gap: 170, vary: .12 },
+}
+/** Musiqa va tabiat fon ovozi. Jangda tabiat pasayadi. */
+const TRACK: Record<Exclude<Mood, 'off'>, { mus: string; amb: string; v: number; a: number }> = { menu: { mus: 'mus-bosh', amb: 'kunduz', v: .8, a: .35 }, calm: { mus: 'mus-tinch', amb: 'kunduz', v: .6, a: .8 }, battle: { mus: 'mus-jang', amb: 'kunduz', v: .7, a: .25 }, night: { mus: 'mus-tun', amb: 'tun', v: .7, a: .8 }, sneak: { mus: 'mus-tun', amb: 'kunduz', v: .7, a: .8 } }
+
+let ac: AudioContext | null = null, sfx: GainNode, mus: GainNode, amb: GainNode, sv = .7, mv = .35, mood: Mood = 'off', live = 0
+const last: Record<string, number> = {}, short = new Map<string, AudioBuffer>()
 
 function boot() {
   if (ac) { if (ac.state === 'suspended') void ac.resume(); return }
   try { ac = new AudioContext() } catch { return }
-  const c = ac.createDynamicsCompressor(); c.connect(ac.destination); sfx = ac.createGain(); mus = ac.createGain(); sfx.connect(c); mus.connect(c); volumes(sv, mv)
-  noise = ac.createBuffer(1, ac.sampleRate * .5, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+  const c = ac.createDynamicsCompressor(); c.threshold.value = -14; c.ratio.value = 5; c.connect(ac.destination); sfx = ac.createGain(); mus = ac.createGain(); amb = ac.createGain(); for (const g of [sfx, mus, amb]) g.connect(c); volumes(sv, mv)
+  for (const b of Object.values(BANK)) for (const f of b.files) void read(f).then(x => { if (x) short.set(f, x) })
+  const m = mood; mood = 'off'; music(m)
+}
+async function read(id: string): Promise<AudioBuffer | null> {
+  try { const own = inline[id], raw = own ? Uint8Array.from(atob(own), c => c.charCodeAt(0)).buffer : await fetch(`${import.meta.env.BASE_URL}sounds/${id}.mp3`).then(r => { if (!r.ok) throw new Error(id); return r.arrayBuffer() }); return await ac!.decodeAudioData(raw) } catch { return null }
 }
 /** Brauzer ovozni faqat birinchi bosishdan keyin ochadi. */
 export function initSound() { for (const e of ['pointerup', 'keydown']) addEventListener(e, boot, { capture: true }); document.addEventListener('visibilitychange', () => { if (ac) void (document.hidden ? ac.suspend() : ac.resume()) }) }
-export function volumes(s: number, m: number) { sv = s; mv = m; if (ac) { sfx.gain.value = s * .9; mus.gain.value = m * .5 } }
+export function volumes(s: number, m: number) { sv = s; mv = m; if (ac) { sfx.gain.value = s * 1.1; mus.gain.value = m * .9; amb.gain.value = m * .6 } }
 
-function tone(f: number, to: number, t: number, type: OscillatorType, v: number, at = 0, out = sfx) {
-  const n = ac!.currentTime + at, o = ac!.createOscillator(), g = ac!.createGain(); o.type = type; o.frequency.setValueAtTime(f, n); o.frequency.exponentialRampToValueAtTime(Math.max(20, to), n + t)
-  g.gain.setValueAtTime(0.0001, n); g.gain.exponentialRampToValueAtTime(v, n + .008); g.gain.exponentialRampToValueAtTime(.0001, n + t); o.connect(g).connect(out); o.start(n); o.stop(n + t + .02)
-}
-function hiss(f: number, t: number, v: number, at = 0, type: BiquadFilterType = 'bandpass', out = sfx) {
-  const n = ac!.currentTime + at, s = ac!.createBufferSource(), b = ac!.createBiquadFilter(), g = ac!.createGain(); s.buffer = noise; b.type = type; b.frequency.setValueAtTime(f, n); b.frequency.exponentialRampToValueAtTime(Math.max(60, f * .35), n + t); g.gain.setValueAtTime(v, n); g.gain.exponentialRampToValueAtTime(.0001, n + t); s.connect(b).connect(g).connect(out); s.start(n, Math.random() * .2, t + .02)
-}
-const PLAY: Record<Exclude<Fx['type'], 'warn'> | 'win' | 'lose' | 'click' | 'no', (v: number) => void> = {
-  hit: v => { hiss(1800, .07, .35 * v); tone(190, 90, .08, 'square', .12 * v) }, die: v => { tone(300, 70, .22, 'sawtooth', .13 * v); if (step > 1) tone(392 * step, 588 * step, .12, 'square', .09 * v, .02); hiss(700, .2, .22 * v) }, boom: v => { hiss(500, .42, .8 * v, 0, 'lowpass'); tone(110, 32, .4, 'sine', .7 * v) },
-  shoot: v => { hiss(3200, .07, .14 * v); tone(620, 240, .07, 'triangle', .1 * v) }, swing: v => hiss(1500, .13, .2 * v), bolt: v => { tone(1500, 180, .13, 'sawtooth', .1 * v); hiss(4500, .1, .18 * v) },
-  coin: v => { tone(990, 990, .08, 'square', .1 * v); tone(1320, 1320, .2, 'square', .1 * v, .07) }, build: v => { tone(160, 110, .1, 'square', .2 * v); hiss(900, .08, .3 * v); tone(420, 640, .14, 'triangle', .16 * v, .09) }, base: v => { tone(140, 60, .4, 'sawtooth', .32 * v); hiss(400, .3, .4 * v, 0, 'lowpass') },
-  chop: v => { hiss(1100, .06, .42 * v); tone(230, 120, .07, 'square', .14 * v) }, pick: v => { tone(520, 520, .07, 'triangle', .22 * v); tone(780, 780, .12, 'triangle', .22 * v, .06) }, eat: v => { for (let i = 0; i < 3; i++) hiss(1400 - i * 200, .05, .3 * v, i * .09) },
-  found: v => { tone(700, 1100, .1, 'square', .14 * v); tone(1100, 700, .16, 'square', .14 * v, .11) }, wave: v => { tone(196, 196, .28, 'sawtooth', .16 * v); tone(262, 262, .45, 'sawtooth', .16 * v, .24) },
-  level: v => [523, 659, 784, 1047, 1319].forEach((f, i) => tone(f, f, .22, 'triangle', .24 * v, i * .06)), power: v => { tone(392, 1568, .35, 'triangle', .25 * v); hiss(5000, .3, .12 * v, .05, 'highpass') }, boss: v => { tone(73, 69, 1.1, 'sawtooth', .35 * v); tone(110, 104, 1.1, 'sawtooth', .22 * v, .05); hiss(200, .9, .5 * v, 0, 'lowpass') },
-  dash: v => hiss(900, .2, .4 * v, 0, 'highpass'), spin: v => { hiss(700, .4, .55 * v); tone(260, 780, .28, 'triangle', .2 * v) }, heart: v => { tone(440, 660, .12, 'sine', .3 * v); tone(660, 880, .18, 'sine', .3 * v, .1) }, xp: v => tone(780 * step, 1170 * step, .09, 'sine', .16 * v),
-  win: v => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .32, 'triangle', .3 * v, i * .13)), lose: v => [392, 349, 294, 220].forEach((f, i) => tone(f, f * .97, .38, 'triangle', .28 * v, i * .19)), click: v => tone(520, 700, .05, 'triangle', .14 * v), no: v => tone(200, 150, .14, 'square', .1 * v),
-}
-/** Kombo oshgani sari ohang ko‘tariladi. */
+/** Kombo oshgani sari zarba ovozi biroz keskinlashadi. */
 let step = 1
-export const setCombo = (k: number) => { step = 2 ** (Math.min(12, k) / 12) }
-export function play(k: keyof typeof PLAY, v = 1) { if (ac && ac.state === 'running' && sv > 0) PLAY[k](v) }
-/** Bir xil ovoz ko‘p marta ustma-ust chalinmasin: har turi soniyasiga cheklangan, uzoqdagisi pastroq. */
-export function playFx(k: Fx['type'], dist: number) {
-  if (k === 'warn' || !ac || sv <= 0) return
-  const t = performance.now(); if (t - (last[k] ?? 0) < (k === 'hit' || k === 'shoot' ? 70 : 45)) return
-  last[k] = t; play(k, Math.max(.12, 1 - dist / 14))
+export const setCombo = (k: number) => { step = 1 + Math.min(12, k) * .012 }
+export function play(k: Sfx, v = 1) {
+  if (!ac || ac.state !== 'running' || sv <= 0) return
+  const b = BANK[k], t = performance.now(); if (b.gap && t - (last[k] ?? -1e9) < b.gap) return
+  // Bir vaqtda ko‘p ovoz quloqni ham, telefonni ham charchatadi
+  if (live > 14 && b.gap && b.gap < 200) return
+  const buf = short.get(b.files[Math.floor(Math.random() * b.files.length)]); if (!buf) return; last[k] = t
+  const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = buf; s.playbackRate.value = (b.rate ?? 1) * (1 + (Math.random() - .5) * (b.vary ?? 0)) * (k === 'hit' || k === 'xp' ? step : 1); g.gain.value = b.v * v; s.connect(g).connect(sfx); live++; s.onended = () => { live--; g.disconnect() }; s.start()
 }
+/** Uzoqdagi ovoz pastroq. */
+export function playFx(k: Fx['type'], dist: number) { if (k !== 'warn') play(k, Math.max(.1, 1 - dist / 16)) }
 
-const SCALE = [0, 2, 4, 7, 9], hz = (n: number) => 220 * 2 ** (n / 12)
-const MOODS: Record<Exclude<Mood, 'off'>, { bpm: number; root: number[]; key: number; lead: number; drum: boolean; wave: OscillatorType }> = {
-  calm: { bpm: 84, root: [0, -3, -7, -5], key: 0, lead: .4, drum: false, wave: 'triangle' }, battle: { bpm: 122, root: [-3, -3, -7, -5], key: -3, lead: .55, drum: true, wave: 'square' },
-  night: { bpm: 66, root: [-3, -8, -3, -7], key: -3, lead: .25, drum: false, wave: 'sine' }, sneak: { bpm: 96, root: [-3, -3, -4, -4], key: -3, lead: .3, drum: false, wave: 'triangle' },
-}
-export function music(m: Mood) { if (m === mood) return; mood = m; beat = 0; nextAt = 0; clearInterval(timer); if (m !== 'off') timer = window.setInterval(tick, 90) }
-function tick() {
-  if (!ac || ac.state !== 'running' || mood === 'off' || mv <= 0) return
-  const M = MOODS[mood], s = 30 / M.bpm; if (nextAt < ac.currentTime) nextAt = ac.currentTime + .05
-  while (nextAt < ac.currentTime + .25) {
-    const at = nextAt - ac.currentTime, bar = Math.floor(beat / 8), root = M.root[bar % 4], q = beat % 8
-    if (q === 0 || (M.drum && q === 4) || (mood === 'sneak' && (q === 3 || q === 6))) tone(hz(root - 12), hz(root - 12), s * (M.drum ? 2 : 4), 'triangle', .5, at, mus)
-    if (q === 0 && !M.drum) for (const k of [0, 4, 7]) tone(hz(root + (k === 4 && root === -3 ? 3 : k)), hz(root + (k === 4 && root === -3 ? 3 : k)), s * 7, 'sine', .13, at, mus)
-    const h = Math.abs(Math.sin((bar % 8) * 91.7 + q * 47.3 + (bar % 2) * 13)); if (h < M.lead) { const n = SCALE[Math.floor(h * 97) % 5] + 12 + (h * 31 % 1 > .7 ? 12 : 0); tone(hz(n), hz(n), s * 1.6, M.wave, M.wave === 'square' ? .07 : .2, at, mus) }
-    if (M.drum) { if (q % 4 === 0) tone(120, 40, .14, 'sine', .7, at, mus); if (q % 4 === 2) hiss(1800, .1, .3, at, 'bandpass', mus); hiss(7000, .03, .1, at, 'highpass', mus) }
-    nextAt += s; beat++
+/** Uzun yozuv uchi boshiga silliq ulanadi: oxirgi 2.5 soniyada keyingi aylanishi asta kiradi. Bir vaqtda faqat kerakli yozuv ochiq turadi. */
+class Loop {
+  private id = ''; private g: GainNode | null = null; private srcs: AudioBufferSourceNode[] = []; private timer = 0
+  constructor(private out: () => GainNode) {}
+  set(id: string, v: number) {
+    if (id === this.id) { if (this.g) this.g.gain.setTargetAtTime(v, ac!.currentTime, .8); return }
+    this.stop(); this.id = id; if (!id) return
+    void read(id).then(b => { if (!b || this.id !== id || !ac) return; const g = this.g = ac.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(v, ac.currentTime, .9); g.connect(this.out()); this.turn(b, g, ac.currentTime + .05) })
   }
+  private turn(b: AudioBuffer, g: GainNode, at: number) {
+    const s = ac!.createBufferSource(), e = ac!.createGain(), F = 2.5; s.buffer = b; e.gain.setValueAtTime(0, at); e.gain.linearRampToValueAtTime(1, at + F); e.gain.setValueAtTime(1, at + b.duration - F); e.gain.linearRampToValueAtTime(0, at + b.duration); s.connect(e).connect(g); s.start(at); this.srcs.push(s); s.onended = () => { e.disconnect(); this.srcs = this.srcs.filter(x => x !== s) }
+    const next = at + b.duration - F, wait = () => { if (this.g !== g || !ac) return; const left = next - ac.currentTime; if (left < 1.5) this.turn(b, g, Math.max(next, ac.currentTime + .02)); else this.timer = window.setTimeout(wait, Math.max(300, (left - 1) * 1000)) }
+    this.timer = window.setTimeout(wait, 400)
+  }
+  stop() { clearTimeout(this.timer); const g = this.g, old = this.srcs; this.id = ''; this.g = null; this.srcs = []; if (g && ac) { g.gain.setTargetAtTime(0, ac.currentTime, .5); for (const s of old) s.stop(ac.currentTime + 2.5); setTimeout(() => g.disconnect(), 2700) } }
 }
+const song = new Loop(() => mus), nature = new Loop(() => amb)
+export function music(m: Mood) { if (m === mood) return; mood = m; if (!ac) return; const t = m === 'off' ? null : TRACK[m]; song.set(t?.mus ?? '', t?.v ?? 0); nature.set(t?.amb ?? '', t?.a ?? 0) }

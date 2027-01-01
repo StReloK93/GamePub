@@ -10,13 +10,13 @@ const SKIN: Record<AssetDef['kind'], [number, number, number][]> = {
   tower: [[M.brick, M.cloth, M.metal], [M.brick, M.roof, M.metal], [M.wood, M.cloth, M.metal], [M.plain, M.tile, M.gem]], castle: [[M.brick, M.roof, M.cloth], [M.cloth, M.cloth, M.cloth], [M.plain, M.gem, M.tile]], house: [[M.plain, M.roof, M.wood], [M.plain, M.wood, M.cloth], [M.plain, M.gem, M.tile], [M.wood, M.cloth, M.tile]],
   tree: [[M.leaf, M.leaf, M.wood], [M.leaf, M.leaf, M.wood], [M.leaf, M.leaf, M.wood]], rock: [[M.rock, M.rock, M.leaf], [M.rock, M.rock, M.leaf]], crystal: [[M.gem, M.gem, M.rock], [M.gem, M.gem, M.rock]],
   chest: [[M.wood, M.metal, M.metal], [M.wood, M.metal, M.metal]], lamp: [[M.metal, M.metal, M.glow], [M.wood, M.rock, M.glow]], bush: [[M.leaf, M.leaf, M.gem], [M.leaf, M.leaf, M.plain]],
-  fence: [[M.wood, M.wood, M.metal], [M.rock, M.rock, M.metal], [M.wood, M.wood, M.metal]], box: [[M.wood, M.wood, M.metal], [M.wood, M.wood, M.metal], [M.skin, M.skin, M.wood]], ruin: [[M.rock, M.rock, M.leaf], [M.rock, M.rock, M.leaf]],
+  fence: [[M.wood, M.wood, M.metal], [M.rock, M.rock, M.metal], [M.wood, M.wood, M.metal], [M.rock, M.rock, M.metal]], box: [[M.wood, M.wood, M.metal], [M.wood, M.wood, M.metal], [M.skin, M.skin, M.wood]], ruin: [[M.rock, M.rock, M.leaf], [M.rock, M.rock, M.leaf]],
 }
 const FIXED = { '#7a4e30': M.wood, '#4a3324': M.wood, '#8f98a0': M.rock, '#c7d0d8': M.metal, '#38424d': M.metal, '#15131a': M.plain, '#bfe8ff': M.glow, '#ffd98a': M.glow, '#ff8a2e': M.glow, '#ffe066': M.glow, '#f2e6c8': M.plain, '#e8b93c': M.metal, '#18324f': M.plain }
 /** Barglar to‘dasi: ichida to‘q yadro, ustida har tomonga qaragan bargli shoxchalar. Yorug‘lik butun toj bo‘yicha silliq tushadi. */
 function crown(g: Geo, x: number, y: number, z: number, rx: number, ry: number, rz: number, c: string, hi: boolean, seed: number, k = 1, whole: [number, number, number] = [x, y, z]) {
-  g.ball(x, y, z, rx * .7, ry * .7, rz * .7, shade(c, .62), { seg: hi ? 8 : 5, rows: hi ? 5 : 3 })
-  const n = Math.max(6, Math.round((hi ? 26 : 13) * k)), s = Math.cbrt(rx * ry * rz) * (hi ? .7 : .82), tones = [tint(c, '#c9c86a', .16), c, shade(c, .9), tint(c, '#8f7a3a', .12)]
+  g.ball(x, y, z, rx * .7, ry * .7, rz * .7, shade(tint(c, '#12695a', .5), .62), { seg: hi ? 8 : 5, rows: hi ? 5 : 3 })
+  const n = Math.max(6, Math.round((hi ? 26 : 13) * k)), s = Math.cbrt(rx * ry * rz) * (hi ? .7 : .82), D = tint(c, '#12695a', .5), tones = [tint(D, '#4fa86a', .22), D, shade(D, .9), D]
   for (let i = 0; i < n; i++) {
     const u = 1 - 1.72 * (i + .5) / n, a = i * 2.39996 + seed, w = Math.sqrt(Math.max(0, 1 - u * u)), nx = Math.cos(a) * w, nz = Math.sin(a) * w, q = .74 + hash(seed * 13 + i) * .2, X = x + nx * rx * q, Y = y + u * ry * q, Z = z + nz * rz * q
     // Shoxcha tekisligi tashqariga qiya qaraydi, o‘z o‘qi atrofida burilgan
@@ -28,7 +28,7 @@ function crown(g: Geo, x: number, y: number, z: number, rx: number, ry: number, 
 /** Tabiiy xarsang: har halqasi boshqacha g‘adir-budur. */
 function boulder(g: Geo, x: number, z: number, rx: number, h: number, rz: number, c: string, top: string, seed: number, hi: boolean) {
   const R = hi ? [[-.12, .86], [.08, 1.04], [.34, 1], [.6, .84], [.82, .56], [.97, .2]] : [[-.1, .95], [.3, 1.02], [.7, .74], [.95, .26]], S = hi ? 11 : rx < .08 ? 4 : 7, lx = (hash(seed) - .5) * rx * .5, lz = (hash(seed + 1) - .5) * rz * .5
-  g.at(x, 0, z, () => g.loft(R.map(([y, k], i) => ({ y: h * y, rx: rx * k, rz: rz * k, x: lx * y + (hash(seed + i * 3) - .5) * rx * .16, z: lz * y + (hash(seed + i * 5) - .5) * rz * .16, c: y > .75 ? top : c })), { seg: S, wob: (j, y) => .8 + hash(seed * 7 + j * 3.1 + Math.round(y / h * 9) * 1.3) * .22 + hash(seed + j * 1.7) * .2 }), 0, hash(seed + 9) * 6)
+  g.at(x, 0, z, () => g.loft(R.map(([y, k], i) => ({ y: h * y, rx: rx * k, rz: rz * k, x: lx * y + (hash(seed + i * 3) - .5) * rx * .16, z: lz * y + (hash(seed + i * 5) - .5) * rz * .16, c: y > .75 ? tint(top, '#66742c', .72) : y > .5 ? tint(c, '#66742c', .25) : c })), { seg: S, wob: (j, y) => .8 + hash(seed * 7 + j * 3.1 + Math.round(y / h * 9) * 1.3) * .22 + hash(seed + j * 1.7) * .2 }), 0, hash(seed + 9) * 6)
 }
 /** Ravoq: uchi nayza qilib tugaydigan yassi o‘yiq. */
 const arch = (g: Geo, w: number, h: number, c: string, d = .02) => { g.box(0, h * .36, 0, w, h * .72, d, c); g.loft([[.72, 1], [.86, .72], [1, .02]].map(([y, k]) => ({ y: h * y, rx: w / 2 * k * Math.SQRT2, rz: d / 2 * Math.SQRT2, c })), { seg: 4, phase: Math.PI / 4, flat: true }) }
@@ -240,6 +240,7 @@ export function propModel(d: AssetDef, hi: boolean): PropModel {
       const h = .4 + a * .45, t = .07 + b * .14
       if (d.form === 0) { for (let i = -2; i <= 2; i++) { const y = h * (i % 2 ? .94 : 1); g.box(i * .195, y / 2, 0, .165, y, t, i % 2 ? main : shade(main, .9)); g.box(i * .195, y + .045, 0, .165, .09, t, second, .15) } for (const y of [.28, .7]) g.box(0, h * y, t * .6, .98, .07, .04, second) }
       else if (d.form === 1) { for (let r = 0; r < 3; r++) for (let i = 0; i < 3; i++) g.box((i - 1) * .32 + (r % 2 ? .08 : -.04), h * (r + .5) / 3, 0, .31, h / 3 - .015, .2 + t, r === 2 ? second : (i + r) % 2 ? main : shade(main, .88)) }
+      else if (d.form === 3) { for (let r = 0; r < 2; r++) for (let i = 0; i < 2; i++) g.box((i - .5) * .5 + (r ? .06 : -.06) * (i ? 1 : 1) * 0, (h - .13) * (r + .5) / 2, 0, .49, (h - .13) / 2 - .01, .94, (i + r) % 2 ? main : shade(main, .88)); g.box(0, h - .065, 0, 1.05, .13, 1.02, second) }
       else for (let i = 0; i < 9; i++) g.at((i - 4) * .11, 0, (i % 2 ? .07 : -.07), () => g.loft([{ y: 0, rx: .045 + t * .2, c: main }, { y: h * .85, rx: .04, c: main }, { y: h * 1.1, rx: .003, c: second }], sm), (i % 3 - 1) * .13, 0, (i % 2 ? 1 : -1) * .12)
       if (c > .5) g.box(0, h * .62, t * .5 + .07, .16, .16, .03, accent)
       return { body: g, headY: 0, height: h + .3 }

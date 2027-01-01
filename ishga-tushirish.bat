@@ -6,7 +6,7 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-if not exist node_modules\@fontsource-variable\gelasio (
+if not exist node_modules\@fontsource-variable\outfit (
   call npm install
   if errorlevel 1 (
     pause

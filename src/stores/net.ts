@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import type { Cmd, Fx, Seat, Sim } from '../domain/sim'
 import type { AssetDef, CharacterDef, Game } from '../domain/types'
+import { launch } from '../domain/launch'
 import { useStudio } from './studio'
 
 export interface Peer { id: number; name: string; char: string; side: 0 | 1 }
@@ -37,10 +38,12 @@ export const useNet = defineStore('net', () => {
   function join(c: string) { open(() => raw({ t: 'join', code: c, name: s.data.settings.name || 'Mehmon' })); code.value = c }
 
   const sidesOf = (g: Game) => g.blocks.some(b => b.type === 'team') ? 'Ko‘k jamoa|Qizil jamoa' : (b => b ? b.p.role === 'seek' ? 'Qidiraman|Yashirinaman' : 'Yashirinaman|Qidiraman' : '')(g.blocks.find(x => x.type === 'seek'))
-  function lobby() { if (role.value !== 'host') return; title.value = s.game.name; sided.value = sidesOf(s.game); chars.value = s.data.characters; toAll({ k: 'lobby', title: title.value, sided: sided.value, chars: s.data.characters, peers: peers.value }) }
+  /** Xona egasi tanlagan rejim va qiyinlik. Do‘stlar bilan har kimning qahramoni bo‘ladi. */
+  const ready = () => launch(s.game, { ...s.choice, mode: s.choice.mode === 'towers' ? 'both' : s.choice.mode })
+  function lobby() { if (role.value !== 'host') return; title.value = s.game.name; sided.value = sidesOf(ready()); chars.value = s.game.characters; toAll({ k: 'lobby', title: title.value, sided: sided.value, chars: chars.value, peers: peers.value }) }
   function choose(char: string, side: 0 | 1) { const p = mine.value; if (!p) return; Object.assign(p, { char, side }); if (role.value === 'host') lobby(); else up({ k: 'pick', char, side }) }
   function begin() {
-    const seats = peers.value.map(p => ({ name: p.name, char: p.char, side: p.side })), base = { k: 'start' as const, game: JSON.parse(JSON.stringify(s.game)) as Game, chars: s.data.characters, assets: s.data.assets, seats, seed: (Math.random() * 1e6) | 0 }
+    const g = ready(), seats = peers.value.map(p => ({ name: p.name, char: p.char, side: p.side })), base = { k: 'start' as const, game: { ...g, assets: [], characters: [] } as Game, chars: g.characters, assets: g.assets, seats, seed: (Math.random() * 1e6) | 0 }
     seatOf = new Map(peers.value.map((p, i) => [p.id, i])); raw({ t: 'open', v: false })
     peers.value.forEach((p, i) => { if (p.id) raw({ t: 'to', id: p.id, d: { ...base, me: i } }) })
     start.value = { ...base, me: 0 }; s.online = false; s.stress = false; s.view = 'play'

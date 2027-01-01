@@ -24,7 +24,11 @@ export class Relief {
   mix = new Float32Array(7); lift = 0
   constructor(public E = 3) {}
 
+  private gold = false
+  /** Kuz rangi ulushi: raqib yarmida 1, chegarada yumshoq o‘tadi. */
+  fall(x: number, z: number) { return this.gold ? sm(0, .05, x / this.w - z / this.h + (vnoise(x * .6, z * .6, 6) - .5) * .05) : 0 }
   private extend(m: GameMap) {
+    this.gold = !!m.autumn
     const { E, W, H } = this, g = new Uint8Array(W * H), lv = new Uint8Array(W * H), wl = new Uint8Array(W * H), count = new Array(7).fill(0)
     for (const k of m.ground) if (k !== PATH && k !== WATER) count[k]++
     const main = count.indexOf(Math.max(...count))
@@ -41,8 +45,8 @@ export class Relief {
       if (!d) { g[o] = k; lv[o] = k === WATER ? lake[c] : m.level[c]; if (k === WATER) wl[o] = lake[c]; continue }
       // Tashqarida: yo‘l va daryo biroz davom etadi, so‘ng tepaliklar boshlanadi
       g[o] = k === WATER ? (d < 5 + n * 9 ? WATER : main) : k === PATH ? (d < 14 && (X === cx || Z === cz) ? PATH : main) : d < 2 + n * 4 ? k : wild > .72 && main !== 4 ? 5 : main
-      const hill = Math.max(0, Math.min(MAX_LEVEL, Math.floor(n * 2.6 + d * .16 - .75)))
-      lv[o] = g[o] === WATER ? lake[c] : g[o] === PATH ? m.level[c] : d < 2 ? (k === WATER ? Math.max(lake[c], 0) : m.level[c]) : hill
+      const hill = E > 4 && d > 5 + n * 5 ? 0 : Math.max(0, Math.min(MAX_LEVEL, Math.floor(n * 2.6 + d * .16 - .75)))
+      lv[o] = g[o] === WATER ? lake[c] : g[o] === PATH ? (E > 4 && d > 5 + n * 5 ? 0 : m.level[c]) : d < 2 ? (k === WATER ? Math.max(lake[c], 0) : m.level[c]) : hill
       if (g[o] === WATER) wl[o] = lake[c]
     }
     // Suv bo‘lmagan kataklar yonidagi suvning sathini biladi
@@ -69,7 +73,9 @@ export class Relief {
     // Mayda notekislik; yo‘l va qahramon maydonchasi tekisroq
     let flat = 1 - .7 * m[PATH]; if (this.spawn >= 0) flat *= sm(1.2, 2.4, Math.hypot(x - this.spawn % this.w - .5, z - ((this.spawn / this.w) | 0) - .5)) * .9 + .1
     const bump = (vnoise(x * 1.4, z * 1.4, 6) - .5) * .07 + (vnoise(x * .4, z * .4, 7) - .5) * .12
-    return this.lift + bump * flat - .03 * m[PATH] - .44 * sm(.27, .82, m[WATER]) + sm(3, 9, d) * vnoise(x * .3, z * .3, 9) * .5
+    // Eng chetida tekislanadi: uzoqdagi tekislik bilan chok ko‘rinmaydi
+    const fade = this.E > 4 ? 1 - sm(this.E - 3, this.E, d) : 1
+    return (this.lift + bump * flat - .03 * m[PATH] - .44 * sm(.27, .82, m[WATER]) + sm(3, 9, d) * vnoise(x * .3, z * .3, 9) * .5) * fade
   }
   /** Xarita o‘zgarsa qayta hisoblaydi. O‘zgargan kataklarni (kengaytirilgan) qaytaradi; hech narsa o‘zgarmasa null. */
   update(m: GameMap): Uint8Array | null {

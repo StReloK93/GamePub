@@ -1,4 +1,5 @@
-import type { AssetDef, AssetKind, Attack } from './types'
+import type { AssetDef, AssetKind, Attack, Look, StateId, TowerLevel, TowerStats } from './types'
+import { ASSET_MODELS } from './models'
 import { muteAll, pick, uid, type Rng } from './util'
 
 interface KindInfo { name: string; forms: string[]; a: string; b: string; c: string; colors: [string, string, string] }
@@ -12,7 +13,7 @@ export const KINDS: Record<AssetKind, KindInfo> = {
   chest: { name: 'Xazina', forms: ['Sandiq', 'Tangalar'], a: 'Balandligi', b: 'Kengligi', c: 'Ochiqligi', colors: ['Yog‘och', 'Temir', 'Oltin'] },
   lamp: { name: 'Chiroq', forms: ['Fonar', 'Gulxan'], a: 'Balandligi', b: 'Qalinligi', c: 'Yorug‘i', colors: ['Ustun', 'Quti', 'Nur'] },
   bush: { name: 'Buta', forms: ['Mevali', 'Gulli'], a: 'Balandligi', b: 'Kengligi', c: 'Mevasi', colors: ['Barg', 'Och barg', 'Meva'] },
-  fence: { name: 'Devor', forms: ['Taxta', 'Tosh', 'Shox'], a: 'Balandligi', b: 'Qalinligi', c: 'Bezagi', colors: ['Devor', 'Tepasi', 'Bezak'] },
+  fence: { name: 'Devor', forms: ['Taxta', 'Tosh', 'Shox', 'Yaxlit'], a: 'Balandligi', b: 'Qalinligi', c: 'Bezagi', colors: ['Devor', 'Tepasi', 'Bezak'] },
   box: { name: 'Quti', forms: ['Quti', 'Bochka', 'Qovoq'], a: 'Balandligi', b: 'Kengligi', c: 'Soni', colors: ['Asosi', 'Chizig‘i', 'Bezak'] },
   ruin: { name: 'Xaroba', forms: ['Ustunlar', 'Haykal'], a: 'Balandligi', b: 'Kengligi', c: 'Siniqligi', colors: ['Tosh', 'Usti', 'Mox'] },
 }
@@ -22,12 +23,31 @@ export const ATTACKS: { id: Attack; name: string; hint: string }[] = [
   { id: 'ice', name: 'Muz', hint: 'Dushmanni sekinlashtiradi' },
   { id: 'bolt', name: 'Chaqmoq', hint: 'Uchta dushmanga birdan sakraydi' },
 ]
+/** Zarba turi: o‘q va to‘p — jismoniy (zirh to‘sadi), muz va chaqmoq — sehrli (sehrdan himoya to‘sadi). */
+export const isMagic = (a: Attack) => a === 'ice' || a === 'bolt'
+export const STATES: { id: StateId; name: string; hint: string }[] = [{ id: 'l2', name: '2-daraja', hint: 'Bir marta kuchaytirilganda' }, { id: 'l3', name: '3-daraja', hint: 'Eng yuqori darajada' }, { id: 'hurt', name: 'Shikastlangan', hint: 'Joni yarmidan kam qolganda' }, { id: 'dead', name: 'Buzilgan', hint: 'Joni tugaganda' }]
+const LOOK: Record<StateId, Look> = { l2: { size: 1.12, tone: 1, smoke: false }, l3: { size: 1.25, tone: 1, smoke: false }, hurt: { size: 1, tone: .72, smoke: true }, dead: { size: .9, tone: .5, smoke: true } }
+export const defaultLook = (s: StateId, d: AssetDef): Look => ({ ...LOOK[s], ...(s === 'dead' && d.model ? { model: d.kind === 'castle' ? 'qasr-xaroba' : 'ustunlar' } : {}) })
+export const lookOf = (d: AssetDef, s: StateId): Look => d.states?.[s] ?? defaultLook(s, d)
+/** Shu holatdagi buyum ta’rifi: boshqa model tanlangan bo‘lsa o‘sha chiziladi. */
+const looks = new WeakMap<AssetDef, Map<string, AssetDef>>()
+export function dressed(d: AssetDef, model?: string): AssetDef { if (!model || model === d.model) return d; let m = looks.get(d); if (!m) looks.set(d, m = new Map()); let q = m.get(model); if (!q) m.set(model, q = { ...d, id: d.id + '~' + model, model, states: undefined }); return q }
+/** Keyingi darajalar: zarbasi up % ga, uzoqligi va tezligi ozroq oshadi. */
+export const grow = (t: Omit<TowerLevel, never>, up = 60): TowerLevel[] => [1, 2].map(k => ({ damage: Math.round(t.damage * (1 + up / 100) ** k), range: Math.round(t.range * (1 + .1 * k) * 10) / 10, rate: Math.round(t.rate * (1 + .1 * k) * 100) / 100, price: Math.round(t.price * .8 * k / 5) * 5 }))
+export const TOWER_EXTRA = { splash: 1.15, slow: 50, chain: 3 }
+/** Eski yoki chala ta’rifni to‘ldiradi. */
+export function fillAsset(a: AssetDef, up = 60): AssetDef {
+  if (a.tower) { const t = a.tower as TowerStats; a.tower = { ...TOWER_EXTRA, ...t, next: t.next ?? grow(t, up) } }
+  if (a.kind === 'tower' || a.kind === 'fence') { a.hp ??= a.kind === 'fence' ? 80 : 120; a.armor ??= 0 }
+  return a
+}
 const S = (a: number, b: number, c: number) => ({ a, b, c })
-export const starterAssets = (): AssetDef[] => [
-  { id: 't-arrow', name: 'Kamon minorasi', kind: 'tower', form: 2, shape: S(.5, .4, .5), colors: { main: '#a9744a', second: '#d8402f', accent: '#e8b93c' }, tower: { attack: 'arrow', damage: 9, range: 3.2, rate: 1.6, price: 50 } },
-  { id: 't-cannon', name: 'To‘p minorasi', kind: 'tower', form: 1, shape: S(.35, .7, .5), colors: { main: '#a7aeb5', second: '#f07f2a', accent: '#38424d' }, tower: { attack: 'cannon', damage: 20, range: 2.8, rate: .6, price: 90 } },
-  { id: 't-ice', name: 'Muz minorasi', kind: 'tower', form: 3, shape: S(.6, .35, .6), colors: { main: '#e6d5b0', second: '#1fa3a8', accent: '#7fd6e8' }, tower: { attack: 'ice', damage: 5, range: 3, rate: 1.1, price: 70 } },
-  { id: 't-bolt', name: 'Chaqmoq minorasi', kind: 'tower', form: 3, shape: S(.9, .3, .8), colors: { main: '#d9c3a0', second: '#2b4bb0', accent: '#ffe066' }, tower: { attack: 'bolt', damage: 13, range: 3.4, rate: .8, price: 130 } },
+/** Shakl va ranglardan yasalgan ko‘rinishi: tayyor model olib tashlansa shu qoladi. */
+export const plainAssets = (): AssetDef[] => [
+  { id: 't-arrow', name: 'Kamon minorasi', kind: 'tower', form: 2, shape: S(.5, .4, .5), colors: { main: '#a9744a', second: '#d8402f', accent: '#e8b93c' }, hp: 110, armor: 0, tower: { attack: 'arrow', damage: 9, range: 3.4, rate: 1.6, price: 50 } },
+  { id: 't-cannon', name: 'To‘p minorasi', kind: 'tower', form: 1, shape: S(.35, .7, .5), colors: { main: '#a7aeb5', second: '#f07f2a', accent: '#38424d' }, hp: 200, armor: 25, tower: { attack: 'cannon', damage: 20, range: 3, rate: .6, price: 90 } },
+  { id: 't-ice', name: 'Muz minorasi', kind: 'tower', form: 3, shape: S(.6, .35, .6), colors: { main: '#e6d5b0', second: '#1fa3a8', accent: '#7fd6e8' }, hp: 130, armor: 10, tower: { attack: 'ice', damage: 6, range: 3, rate: 1.1, price: 70 } },
+  { id: 't-bolt', name: 'Chaqmoq minorasi', kind: 'tower', form: 3, shape: S(.9, .3, .8), colors: { main: '#d9c3a0', second: '#2b4bb0', accent: '#ffe066' }, hp: 150, armor: 10, tower: { attack: 'bolt', damage: 13, range: 3.4, rate: .8, price: 130 } },
   { id: 'registon', name: 'Registon', kind: 'castle', form: 2, shape: S(.6, .6, .2), colors: { main: '#e6d0a2', second: '#1fb0ae', accent: '#2450a8' } },
   { id: 'hovli', name: 'Hovli uy', kind: 'house', form: 2, shape: S(.5, .7, .5), colors: { main: '#ead7ae', second: '#1fb0ae', accent: '#2450a8' } },
   { id: 'bozor', name: 'Bozor rastasi', kind: 'house', form: 3, shape: S(.5, .7, .5), colors: { main: '#a9744a', second: '#d8402f', accent: '#2450a8' } },
@@ -44,16 +64,27 @@ export const starterAssets = (): AssetDef[] => [
   { id: 'lamp', name: 'Fonar', kind: 'lamp', form: 0, shape: S(.6, .4, .7), colors: { main: '#38424d', second: '#38424d', accent: '#ffd76a' } },
   { id: 'berry', name: 'Mevali buta', kind: 'bush', form: 0, shape: S(.5, .6, .7), colors: { main: '#3f8f3f', second: '#6fb84a', accent: '#e4374a' } },
   { id: 'fence', name: 'Taxta devor', kind: 'fence', form: 0, shape: S(.5, .5, .5), colors: { main: '#a9744a', second: '#7a4e30', accent: '#f7c331' } },
+  { id: 'gisht', name: 'Sariq g‘isht devor', kind: 'fence', form: 3, shape: S(.95, .5, .5), colors: { main: '#d9961f', second: '#efb544', accent: '#ffb347' } },
+  { id: 'devor', name: 'Yaxlit devor', kind: 'fence', form: 3, shape: S(.5, .5, .5), colors: { main: '#8d8a94', second: '#b9b6bd', accent: '#ffb347' } },
   { id: 'box', name: 'Quti', kind: 'box', form: 0, shape: S(.5, .5, .6), colors: { main: '#b98350', second: '#7a4e30', accent: '#e8b93c' } },
   { id: 'pumpkin', name: 'Qovoq', kind: 'box', form: 2, shape: S(.4, .6, .5), colors: { main: '#f07f2a', second: '#c8551a', accent: '#3f8f3f' } },
   { id: 'ruin', name: 'Xaroba', kind: 'ruin', form: 0, shape: S(.6, .5, .5), colors: { main: '#c9c3b4', second: '#e2ddd0', accent: '#7fae52' } },
   { id: 'fire', name: 'Gulxan', kind: 'lamp', form: 1, shape: S(.4, .5, .7), colors: { main: '#7a4e30', second: '#8f98a0', accent: '#ffd76a' } },
-].map(x => ({ ...x, colors: muteAll(x.colors) } as AssetDef))
+].map(x => fillAsset({ ...x, colors: muteAll(x.colors) } as AssetDef))
+/** Har buyumga tanlangan tayyor model. Archa, bargli daraxt va buta o‘zimizniki: ular tiniqroq va yengilroq. */
+const REAL: Record<string, string> = { 't-arrow': 'kuzatuv', 't-cannon': 'tosh-minora', 't-ice': 'elf-minora', 't-bolt': 'sehr-minora', registon: 'masjid', hovli: 'paxsa-uy', bozor: 'rasta', castle: 'qasr', camp: 'chodir', house: 'uy', mill: 'tegirmon', palm: 'palma', rock: 'xarsang', crystal: 'kristall-tosh', chest: 'sandiq', lamp: 'fonar', fence: 'panjara', box: 'quti', pumpkin: 'qovoq', ruin: 'ustunlar', fire: 'gulxan' }
+/** 3-darajada boshqa ko‘rinishga kiradigan minoralar */
+const RISE: Record<string, string> = { 't-arrow': 'minora', 't-bolt': 'qora-minora' }
+const extra = (id: string, name: string, kind: AssetKind, model: string): AssetDef => ({ ...plainAssets().find(x => x.kind === kind)!, id, name, model, shape: S(.5, .5, .5) })
+export const starterAssets = (): AssetDef[] => [...plainAssets().map(x => REAL[x.id] ? { ...x, model: REAL[x.id], shape: S(.5, .5, .5), ...(RISE[x.id] && { states: { l3: { ...LOOK.l3, size: 1.15, model: RISE[x.id] } } }) } : x),
+  { ...plainAssets().find(x => x.id === 'oak')!, id: 'kuzgi', name: 'Kuzgi daraxt', colors: { main: '#a5562f', second: '#cf8a45', accent: '#5f4534' } }, extra('ballista', 'Qamal aravasi', 'box', 'ballista'), extra('kazarma', 'Kazarma', 'house', 'kazarma'),
+  extra('kul-tosh', 'Kulrang tosh', 'rock', 'kul-tosh'), extra('otov', 'O‘tov', 'house', 'otov'), extra('mexmonxona', 'Mehmonxona', 'house', 'mexmonxona'), extra('temirchi', 'Temirchi', 'house', 'temirchi'), extra('quduq', 'Quduq', 'house', 'quduq'), extra('tashlandiq', 'Tashlandiq uy', 'house', 'tashlandiq-uy'), extra('qoya', 'Qoya', 'rock', 'qoya'), extra('kaktus', 'Kaktus', 'tree', 'kaktus'), extra('bochka', 'Bochka', 'box', 'bochka'), extra('qumqop', 'Qum qoplar', 'fence', 'qum-qop'), extra('ravoq', 'Ravoq', 'ruin', 'ravoq'), extra('vayrona', 'Vayrona bino', 'ruin', 'vayrona-bino'), extra('mashina', 'Eski mashina', 'ruin', 'zang-mashina'), extra('avtobus', 'Eski avtobus', 'ruin', 'avtobus')]
 export const newAsset = (kind: AssetKind): AssetDef => {
   const s = starterAssets().find(x => x.kind === kind)!
   return { ...s, id: uid(), name: KINDS[kind].name }
 }
 export function randomAsset(r: Rng, d: AssetDef): AssetDef {
+  if (d.model) { const o = ASSET_MODELS[d.kind].filter(x => x.id !== d.model), z = () => Math.round((.3 + r() * .5) * 100) / 100; return { ...d, model: o.length ? pick(r, o).id : d.model, shape: S(z(), z(), .5) } }
   const v = () => Math.round(r() * 100) / 100
   const stone = ['#d8cdb8', '#a7aeb5', '#cfe2ee', '#7c6f9c', '#c79b72', '#8c6f63'], roof = ['#d8402f', '#2f6fd0', '#1f8f8a', '#f07f2a', '#6b4bc0', '#5d3b52', '#5fae3f']
   const acc = ['#f7c331', '#7fd6e8', '#ff8a5c', '#9ad06a', '#ffb3da', '#38424d']

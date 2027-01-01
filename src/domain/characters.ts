@@ -1,6 +1,12 @@
-import type { CharacterDef } from './types'
+import type { CharacterDef, CharStats } from './types'
+import { CHAR_MODELS } from './models'
 import { mute, muteAll, pick, uid, type Rng } from './util'
 
+export const STATS: CharStats = { hp: 40, speed: 2, damage: 10, armor: 0, resist: 0, bounty: 1, siege: false }
+/** Eski personajga yangi sozlamalarni qo‘shadi. */
+export const fillChar = (c: CharacterDef): CharacterDef => { c.stats = { ...STATS, ...(STARTER[c.id] ?? {}), ...c.stats }; return c }
+/** Zirh, sehrdan himoya va bino buzishi: har dushmanga boshqa minora qarshi. */
+const STARTER: Record<string, Partial<CharStats>> = { knight: { armor: 30, resist: 10 }, orc: { armor: 35, bounty: 2, siege: true }, skeleton: { armor: 10 }, robot: { armor: 55, bounty: 3, siege: true }, dev: { armor: 30, resist: 25, bounty: 3, siege: true }, alvasti: { resist: 60, bounty: 2 }, skelbow: { bounty: 1.5 }, bear: { armor: 15, siege: true }, zombie: { resist: 15 }, bori: { resist: 10, bounty: 2 }, maxluq: { resist: 30, bounty: 1.5 }, askar: { armor: 15 }, malika: { armor: 15, resist: 20 }, ronin: { armor: 10, resist: 10 }, mage: { resist: 40 } }
 type Opt<T extends string> = { id: T; name: string }[]
 export const RACES: Opt<CharacterDef['race']> = [
   { id: 'human', name: 'Odam' }, { id: 'elf', name: 'Elf' }, { id: 'orc', name: 'Ork' },
@@ -44,13 +50,14 @@ const base = (o: Partial<CharacterDef> & { name: string }): CharacterDef => ({
   ...o,
   body: { height: 1, width: 1, head: 1, ...o.body },
   colors: { skin: '#f0bd95', hair: '#5b3420', main: '#2f6fd0', second: '#6d4a2c', pants: '#38424d', metal: '#c7d0d8', ...o.colors },
-  stats: { hp: 40, speed: 2, damage: 10, ...o.stats },
+  stats: { ...STATS, ...o.stats },
 })
 type Loose = { [K in keyof CharacterDef]?: CharacterDef[K] extends object ? Partial<CharacterDef[K]> : CharacterDef[K] }
 const c = (o: Loose & { name: string; id: string }) => base(o as never)
 
-/** Boshlang‘ich personajlar. Hammasi konstruktorda o‘zgartiriladi. */
-export const starterCharacters = (): CharacterDef[] => [
+/** Qismlardan yasalgan ko‘rinishi: tayyor model olib tashlansa shu qoladi. */
+const fillStart = (c: CharacterDef): CharacterDef => ({ ...c, stats: { ...c.stats, ...(STARTER[c.id] ?? {}) } })
+export const plainCharacters = (): CharacterDef[] => [
   c({ id: 'knight', name: 'Ritsar', hat: 'helmet', outfit: 'armor', weapon: 'sword', offhand: 'shield', back: 'cape', colors: { main: '#2f6fd0', second: '#f7c331' }, stats: { hp: 160, speed: 2.7, damage: 27 } }),
   c({ id: 'archer', name: 'Kamonchi', race: 'elf', hair: 'long', outfit: 'tunic', weapon: 'bow', back: 'quiver', colors: { hair: '#e0a541', main: '#3f9a4a', pants: '#6d5b4b' }, stats: { hp: 80, speed: 2.9, damage: 14 } }),
   c({ id: 'mage', name: 'Sehrgar', hair: 'long', beard: 'long', hat: 'wizard', outfit: 'robe', weapon: 'staff', colors: { hair: '#d9dde0', main: '#6b4bc0', second: '#f7c331', metal: '#7fd6e8' }, stats: { hp: 70, speed: 2.3, damage: 22 } }),
@@ -68,9 +75,21 @@ export const starterCharacters = (): CharacterDef[] => [
   c({ id: 'alvasti', name: 'Alvasti', race: 'zombie', hair: 'long', outfit: 'robe', weapon: 'staff', body: { height: 1.08, width: .88, head: 1.05 }, colors: { skin: '#a9c3b4', hair: '#e9d27a', main: '#3b2f63', second: '#7fd6c8', pants: '#2a2340', metal: '#b06bff' }, stats: { hp: 48, speed: 1.4, damage: 8 } }),
   c({ id: 'skelbow', name: 'Skelet kamonchi', race: 'skeleton', hair: 'none', hat: 'hood', outfit: 'bare', weapon: 'bow', back: 'quiver', colors: { skin: '#cfc2a4', main: '#8a3450', second: '#5b3b2c', pants: '#4a4038', metal: '#ffb347' }, stats: { hp: 24, speed: 1.5, damage: 5 } }),
   c({ id: 'malika', name: 'Malika', hair: 'long', hat: 'crown', outfit: 'chopon', weapon: 'sword', body: { width: .9 }, colors: { hair: '#2b1c17', main: '#1fa3a8', second: '#f7c331', pants: '#c23b5a', metal: '#dfe8ec' }, stats: { hp: 110, speed: 3, damage: 20 } }),
-].map(x => ({ ...x, colors: muteAll(x.colors) }))
+].map(x => fillStart({ ...x, colors: muteAll(x.colors) }))
+const body = { height: 1, width: 1, head: 1 }
+/** Har personajga tanlangan tayyor model va unga mos qurol. */
+const REAL: Record<string, Partial<CharacterDef>> = {
+  knight: { model: 'ritsar', offhand: 'none' }, archer: { model: 'ovchi' }, mage: { model: 'sehrgar' }, cat: { model: 'ninja', name: 'Ninja', weapon: 'sword' }, goblin: { model: 'goblin' }, orc: { model: 'ork' }, skeleton: { model: 'skelet' }, robot: { model: 'robot' }, dehqon: { model: 'dehqon' },
+  zombie: { model: 'zombi' }, rabbit: { model: 'omonqolgan', name: 'Omon qolgan' }, bear: { model: 'ayiq', weapon: 'none' }, pirate: { model: 'qaroqchi', weapon: 'none' }, dev: { model: 'dev' }, alvasti: { model: 'alvasti' }, skelbow: { model: 'skelet-yalang' }, malika: { model: 'malika' },
+}
+const extra = (id: string, name: string, model: string, weapon: CharacterDef['weapon'], hp: number, speed: number, damage: number) => fillStart(base({ id, name, model, weapon, stats: { ...STATS, hp, speed, damage } }))
+/** Boshlang‘ich personajlar. Hammasi konstruktorda o‘zgartiriladi. */
+export const starterCharacters = (): CharacterDef[] => [...plainCharacters().map(x => REAL[x.id] ? { ...x, ...REAL[x.id], body: { ...body } } : x),
+  extra('askar', 'Askar', 'askar', 'dagger', 130, 2.9, 18), extra('ronin', 'Ronin', 'ronin', 'sword', 115, 3, 22), extra('bori', 'Bo‘ri odam', 'bori', 'none', 110, 2.3, 14), extra('maxluq', 'Oqish maxluq', 'maxluq', 'none', 70, 1.8, 10), extra('zombi-ayol', 'Zombi ayol', 'zombi-ayol', 'none', 40, 1.4, 6)]
 
 export function randomCharacter(r: Rng, keep?: CharacterDef): CharacterDef {
+  // Tayyor modeli bo‘lsa boshqa model va qurol tanlanadi, qismlardan yasalgani qismlardan yasalganicha qoladi
+  if (keep?.model) { const m = pick(r, CHAR_MODELS.filter(x => x.id !== keep.model)); return { ...keep, model: m.id, weapon: pick(r, WEAPONS).id, offhand: 'none', body: { ...body } } }
   const race = pick(r, RACES).id
   const skin = race === 'orc' ? pick(r, ['#7fae52', '#5d8f4e', '#5d8f6e', '#a3b04a']) : race === 'robot' ? pick(r, SWATCHES.metal)
     : race === 'skeleton' ? pick(r, ['#efe9d8', '#d9dde0', '#cfe3c4']) : race === 'zombie' ? pick(r, ['#8fae7a', '#9db3a0', '#7d9a8c']) : race === 'cat' || race === 'rabbit' || race === 'bear' ? pick(r, ['#f0a24e', '#d9dde0', '#4a4a52', '#a77b55', '#f3e3c8']) : pick(r, SWATCHES.skin.slice(0, 5))
@@ -78,7 +97,7 @@ export function randomCharacter(r: Rng, keep?: CharacterDef): CharacterDef {
   const f = (a: number, b: number) => Math.round((a + r() * (b - a)) * 100) / 100
   const main = pick(r, SWATCHES.cloth)
   return {
-    id: keep?.id ?? uid(), name: keep?.name ?? 'Yangi personaj', stats: keep ? { ...keep.stats } : { hp: 60, speed: 2, damage: 10 },
+    id: keep?.id ?? uid(), name: keep?.name ?? 'Yangi personaj', stats: keep ? { ...keep.stats } : { ...STATS, hp: 60 },
     race, hair: bald ? 'none' : pick(r, HAIRS).id, beard: bald || r() < .6 ? 'none' : pick(r, BEARDS).id,
     hat: r() < .45 ? 'none' : pick(r, HATS).id, outfit: pick(r, OUTFITS).id, weapon: pick(r, WEAPONS).id,
     offhand: r() < .6 ? 'none' : pick(r, OFFHANDS).id, back: r() < .4 ? 'none' : pick(r, BACKS).id,
