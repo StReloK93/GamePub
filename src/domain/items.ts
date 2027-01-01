@@ -20,10 +20,10 @@ export interface ItemDef { id: string; name: string; icon: string; price: number
 /** Uch yo‘l do‘konining guruhlari. Hammasi uydagi do‘konda. */
 export const GROUPS = { sarf: 'Sarflanadigan', asos: 'Kuch va mana', qurol: 'Qurol va zirh', sir: 'Noyob', arzon: 'Birinchi yig‘ma', himoya: 'Himoya, jamoa', sehr: 'Sehr', ogir: 'Og‘ir qurol' } as const
 export type GroupId = keyof typeof GROUPS
-export type ShopTab = GroupId | 'mos' | 'boshqa'
+export type ShopTab = GroupId | 'boshqa'
 /** Uydagi do‘konlar: pastdagi ikonkalar ham, to‘liq ekranli do‘kon ham shu ro‘yxatdan. */
 const FACE: Record<GroupId, string> = { sarf: 'shisha', asos: 'yoqut', qurol: 'y-tigh', sir: 'y-bolid', arzon: 'uchqur', himoya: 'qalqon', sehr: 'ayoz', ogir: 'y-krit' }
-export const shopTabs = (lib: Map<string, ItemDef>) => { const L = [...lib.values()], o: { id: ShopTab; name: string; icon: string }[] = [{ id: 'mos', name: 'Sizga mos', icon: '' }]; for (const g of Object.keys(GROUPS) as GroupId[]) if (L.some(i => i.group === g)) o.push({ id: g, name: GROUPS[g], icon: FACE[g] }); const x = L.find(i => !i.group); if (x) o.push({ id: 'boshqa', name: 'Boshqa', icon: x.icon }); return o }
+export const shopTabs = (lib: Map<string, ItemDef>) => { const L = [...lib.values()], o: { id: ShopTab; name: string; icon: string }[] = []; for (const g of Object.keys(GROUPS) as GroupId[]) if (L.some(i => i.group === g)) o.push({ id: g, name: GROUPS[g], icon: FACE[g] }); const x = L.find(i => !i.group); if (x) o.push({ id: 'boshqa', name: 'Boshqa', icon: x.icon }); return o }
 /** Bosiladigan buyumlar. skill – mavjud mahorat ta’siri, pow – kuchi; qolganlari sim.ts dagi useItem da. */
 export const ACTS = {
   tez: { name: 'Yugurish', text: '4 soniya juda tez yurasiz', cd: 35 }, oltin: { name: 'Oltinga aylantirish', text: 'Yaqindagi bitta raqib askarini oltinga aylantiradi: +190 oltin va ikki karra tajriba', cd: 100 }, kochish: { name: 'Ko‘chish', text: 'O‘ramsiz istalgan binoga ko‘chasiz, tugmasi T', cd: 0 },

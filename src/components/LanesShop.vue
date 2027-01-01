@@ -2,7 +2,7 @@
 /** Uch yo‘l do‘koni: to‘liq ekran. Pastda do‘kon ikonkalari, har qatorda bitta buyum va uni olish tugmasi, tanlangani nimadan yasalishi alohida ko‘rinadi. Yakka o‘yin kutib turadi. */
 import { Check, Plus, Star, Target, Truck, X } from '@lucide/vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { ACTS, advise, BAG, canBuy, fullPrice, ISTATS, lanePlan, quote, sellPrice, shopTabs, statText, USES, type IStat, type ItemDef, type ShopTab } from '../domain/items'
+import { ACTS, advise, BAG, canBuy, fullPrice, ISTATS, quote, sellPrice, shopTabs, statText, USES, type IStat, type ItemDef, type ShopTab } from '../domain/items'
 import type { Sim } from '../domain/sim'
 import { itemPicture } from '../engine/pictures'
 import GIcon from './GIcon.vue'
@@ -11,7 +11,7 @@ const p = defineProps<{ sim: Sim; me: number; /** Har yangilanishda o‘sadi */ 
 const emit = defineEmits<{ buy: [id: string]; drop: [i: number]; goal: [id: string]; close: [] }>()
 const lib = computed(() => p.sim.lib), P = () => p.sim.players[p.me], now = computed(() => { void p.n; const q = P(), o = p.sim.owned(q); return { gold: Math.floor(q.purse), bag: [...q.items], list: o.list, stock: { ...q.stock }, mail: q.mail.map(m => ({ id: m.id, t: Math.ceil(m.t) })) } })
 const tip = computed(() => advise(lib.value, now.value.list, now.value.gold, P().unit!.def, p.goal)), tabs = computed(() => shopTabs(lib.value)), tab = ref<ShopTab>(p.tab)
-const list = computed(() => tab.value === 'mos' ? lanePlan(P().unit!.def).flatMap(i => lib.value.get(i) ?? []).concat(...['y-kuryer', 'y-shisha', 'y-mana', 'y-oram', 'y-nazar'].map(i => lib.value.get(i) ?? [])) : [...lib.value.values()].filter(i => tab.value === 'boshqa' ? !i.group : i.group === tab.value))
+const list = computed(() => [...lib.value.values()].filter(i => tab.value === 'boshqa' ? !i.group : i.group === tab.value))
 const star = (i: string) => i === tip.value.goal || i === tip.value.buy, sel = ref(''), mine = ref(-1), box = ref<HTMLElement>()
 const first = () => { sel.value = (list.value.find(i => star(i.id)) ?? list.value[0])?.id ?? ''; mine.value = -1 }; first()
 watch(tab, () => { box.value?.scrollTo(0, 0) })
@@ -61,7 +61,7 @@ function sell() { emit('drop', mine.value); mine.value = -1 }
     <!-- Do‘konlar va sumka -->
     <footer class="flex shrink-0 flex-col gap-2 px-3 pt-2 pb-3 short:flex-row-reverse short:items-center short:pb-2 lg:flex-row-reverse lg:items-center lg:px-6 lg:pb-4">
       <div class="flex items-center gap-1 lg:w-104" role="group" aria-label="Sumkangiz, sotish uchun bosing"><button v-for="i in BAG" :key="i" type="button" class="h-11 min-w-0 flex-1 rounded-xl short:w-10 lg:h-15" :class="mine === i - 1 ? 'bg-pick' : 'bg-edge/60 hover:bg-well-2'" :disabled="!now.bag[i - 1]" :aria-label="lib.get(now.bag[i - 1])?.name ?? 'Bo‘sh joy'" :title="now.bag[i - 1] && `${lib.get(now.bag[i - 1])?.name}: bosib soting`" @click="own(i - 1)"><img v-if="now.bag[i - 1]" :src="itemPicture(lib.get(now.bag[i - 1])?.icon ?? '')" alt="" class="size-full object-contain p-0.5"></button></div>
-      <div role="tablist" aria-label="Do‘konlar" class="grid flex-1 grid-cols-5 gap-1.5 short:flex lg:flex"><button v-for="t in tabs" :key="t.id" type="button" role="tab" :aria-selected="tab === t.id" class="flex h-15 min-w-0 flex-col items-center gap-0.5 rounded-xl px-0.5 pt-1 text-[11px] leading-none short:h-13 short:flex-1 lg:h-18 lg:max-w-32 lg:flex-1 lg:text-[13px]" :class="tab === t.id ? 'bg-pick text-ink' : 'bg-edge/60 hover:bg-well-2'" @click="open(t.id)"><Star v-if="!t.icon" :size="26" fill="currentColor" class="my-0.75 shrink-0" :class="tab !== t.id && 'text-gold'" /><img v-else :src="itemPicture(t.icon)" alt="" class="size-8 shrink-0 object-contain lg:size-11"><span class="line-clamp-2 w-full text-center short:line-clamp-1">{{ t.name }}</span></button></div>
+      <div role="tablist" aria-label="Do‘konlar" class="grid flex-1 grid-cols-4 gap-1.5 short:flex lg:flex"><button v-for="t in tabs" :key="t.id" type="button" role="tab" :aria-selected="tab === t.id" class="flex h-15 min-w-0 flex-col items-center gap-0.5 rounded-xl px-0.5 pt-1 text-[11px] leading-none short:h-13 short:flex-1 lg:h-18 lg:max-w-32 lg:flex-1 lg:text-[13px]" :class="tab === t.id ? 'bg-pick text-ink' : 'bg-edge/60 hover:bg-well-2'" @click="open(t.id)"><Star v-if="!t.icon" :size="26" fill="currentColor" class="my-0.75 shrink-0" :class="tab !== t.id && 'text-gold'" /><img v-else :src="itemPicture(t.icon)" alt="" class="size-8 shrink-0 object-contain lg:size-11"><span class="line-clamp-2 w-full text-center short:line-clamp-1">{{ t.name }}</span></button></div>
     </footer>
   </section>
 </template>

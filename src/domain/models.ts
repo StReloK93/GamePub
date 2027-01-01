@@ -10,7 +10,7 @@ export const CHAR_MODELS: ModelInfo[] = [
 ]
 export const ASSET_MODELS: Record<AssetKind, ModelInfo[]> = {
   tower: [{ id: 'kuzatuv', name: 'Kuzatuv' }, { id: 'tosh-minora', name: 'Tosh' }, { id: 'elf-minora', name: 'Muz' }, { id: 'sehr-minora', name: 'Sehrgar' }, { id: 'qora-minora', name: 'Qora' }, { id: 'dumaloq-minora', name: 'Dumaloq' }, { id: 'minora', name: 'Minora' }],
-  castle: [{ id: 'qasr', name: 'Qasr' }, { id: 'masjid', name: 'Gumbazli' }, { id: 'chodir', name: 'Chodir' }, { id: 'oq-chodir', name: 'Oq chodir' }],
+  castle: [{ id: 'sehrli-kristall', name: 'Kristall' }, { id: 'qasr', name: 'Qasr' }, { id: 'masjid', name: 'Gumbazli' }, { id: 'chodir', name: 'Chodir' }, { id: 'oq-chodir', name: 'Oq chodir' }],
   house: [{ id: 'uy', name: 'Sinchli uy' }, { id: 'tosh-uy', name: 'Tosh uy' }, { id: 'mexmonxona', name: 'Mehmonxona' }, { id: 'yogoch-uy', name: 'Yog‘och uy' }, { id: 'paxsa-uy', name: 'Paxsa uy' }, { id: 'otov', name: 'O‘tov' }, { id: 'tegirmon', name: 'Tegirmon' }, { id: 'rasta', name: 'Rasta' }, { id: 'temirchi', name: 'Temirchi' }, { id: 'quduq', name: 'Quduq' }, { id: 'tashlandiq-uy', name: 'Tashlandiq uy' }, { id: 'kazarma', name: 'Kazarma' }],
   tree: [{ id: 'palma', name: 'Xurmo' }, { id: 'kaktus', name: 'Kaktus' }, { id: 'tonka', name: 'To‘nka' }],
   rock: [{ id: 'xarsang', name: 'Xarsang' }, { id: 'kul-tosh', name: 'Kulrang tosh' }, { id: 'qizil-tosh', name: 'Qizil tosh' }, { id: 'qoya', name: 'Qoya' }],

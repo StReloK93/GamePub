@@ -74,6 +74,7 @@ export interface GameMap {
   spawn: number
   /** Raqib yarmi kuz rangida: qaysi tomonda ekaningiz bir qarashda bilinadi */
   autumn?: boolean
+  /** Ikki yarmini egri daryo ajratadi (riverZ), to‘g‘ri diagonal emas */ bend?: boolean
   /** Dushman chiqadigan qo‘shimcha darvozalar */
   gates?: number[]
   /** Uch yo‘l jangi: har yo‘lning burilish kataklari (ko‘k uydan qizilga), maxluq uyalari, boshliq uyasi, sandiq chiqadigan joylar */

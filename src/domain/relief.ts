@@ -1,4 +1,4 @@
-import { LEVEL_H, MAX_LEVEL, PATH, WATER } from './map'
+import { LEVEL_H, MAX_LEVEL, PATH, WATER, redSide } from './map'
 import type { GameMap } from './types'
 
 /** Bir katakdagi balandlik nuqtalari. */
@@ -24,11 +24,11 @@ export class Relief {
   mix = new Float32Array(7); lift = 0
   constructor(public E = 3) {}
 
-  private gold = false
+  private gold = false; private half: { w: number; h: number; bend?: boolean } = { w: 1, h: 1 }
   /** Kuz rangi ulushi: raqib yarmida 1, chegarada yumshoq o‘tadi. */
-  fall(x: number, z: number) { return this.gold ? sm(0, .05, x / this.w - z / this.h + (vnoise(x * .6, z * .6, 6) - .5) * .05) : 0 }
+  fall(x: number, z: number) { return this.gold ? sm(0, .05, redSide(this.half, x, z) + (vnoise(x * .6, z * .6, 6) - .5) * .05) : 0 }
   private extend(m: GameMap) {
-    this.gold = !!m.autumn
+    this.gold = !!m.autumn; this.half = { w: m.w, h: m.h, bend: m.bend }
     const { E, W, H } = this, g = new Uint8Array(W * H), lv = new Uint8Array(W * H), wl = new Uint8Array(W * H), count = new Array(7).fill(0)
     for (const k of m.ground) if (k !== PATH && k !== WATER) count[k]++
     const main = count.indexOf(Math.max(...count))

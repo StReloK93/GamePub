@@ -56,3 +56,9 @@ export function resizeMap(m: GameMap, w: number, h: number): GameMap {
 }
 /** Xaritaning barmoq izi: odam o‘zi o‘zgartirgan-o‘zgartirmaganini bilish uchun. */
 export function mapSum(m: GameMap) { let h = 5381; for (const v of [m.ground, m.level, m.items, m.start, m.base, m.spawn, m.gates ?? []]) for (const c of JSON.stringify(v)) h = (h * 33 ^ c.charCodeAt(0)) >>> 0; return h.toString(36) }
+
+/** Uch yo‘l kartasidagi daryo o‘rtasi: x ulushidan z ulushi. DotA kichik xaritasidan o‘lchangan: tepa uchi yuqori yo‘lda qizillar minorasiga, pasti pastki yo‘lda ko‘klar minorasiga yaqin. Markazga nisbatan simmetrik. */
+const BEND: [number, number][] = [[0, .165], [.11, .215], [.22, .285], [.335, .345], [.415, .43], [.5, .5]]
+export function riverZ(x: number): number { if (x > .5) return 1 - riverZ(1 - x); for (let i = 1; i < BEND.length; i++) { const [a, p] = BEND[i - 1], [b, q] = BEND[i]; if (x <= b) { const t = (x - a) / (b - a); return p + (q - p) * t } } return .5 }
+/** Nuqta qizillar yarmidami: musbat bo‘lsa ha. */
+export const redSide = (m: { w: number; h: number; bend?: boolean }, x: number, z: number) => (m.bend ? riverZ(Math.max(0, Math.min(1, x / m.w))) : x / m.w) - z / m.h

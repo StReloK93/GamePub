@@ -112,3 +112,6 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 0; bord
 
 /* 3D sahna ortidagi fon. --tun: 0 kunduz, 1 tun */
 .sahna { background: radial-gradient(75% 60% at 50% 42%, color-mix(in oklab, #76867c, #252c40 calc(var(--tun, 0) * 100%)), transparent 75%), linear-gradient(color-mix(in oklab, #435048, #0b0d15 calc(var(--tun, 0) * 100%)), color-mix(in oklab, #232c26, #0a0b10 calc(var(--tun, 0) * 100%))); }
+
+/* Tugma ustidagi klaviatura harfi: faqat kompyuterda */
+.kb { position: absolute; top: 2px; left: 50%; translate: -50% 0; padding: 1px 4px; border-radius: 6px; background: rgb(12 17 14 / .85); color: var(--color-pale); font: 600 11px/1 var(--font-sans); pointer-events: none; }

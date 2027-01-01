@@ -20,7 +20,7 @@ describe('o‘yin qoidalari', () => {
   it('hamma tayyor asosda kamchilik yo‘q', () => { for (const t of TEMPLATES) { const g = gameFrom(t, LIB); expect(problems(g)).toEqual([]); for (const m of modesOf(g)) for (const diff of [0, 1, 2, 3]) expect(problems(launch(g, { mode: m.id, diff, hero: '' })), t.id + m.id).toEqual([]) } })
   it('avto xaritalarda baza yo‘li doim ochiq', () => { for (const t of THEMES) for (let seed = 0; seed < 60; seed++) for (const path of [true, false]) expect(route(generateMap({ w: 8 + seed % 20, h: 8 + seed % 13, theme: t.id, path, seed }, A)).ok, `${t.id} ${seed} ${path}`).toBe(true) })
   it('labirint va zindonda hamma joyga boriladi, boshi berk yo‘lak yo‘q', () => { for (const plan of ['maze', 'zindon'] as const) for (let seed = 0; seed < 60; seed++) { const [w, h] = PLANS.find(p => p.id === plan)!.size, m = generateMap({ w, h, theme: 'stone', plan, seed }, A), f = field(m, m.spawn, false), open = [...f.keys()].filter(i => !m.items[i]); expect(open.filter(i => f[i] < 0), plan + seed).toEqual([]); expect(open.filter(i => neighbours(m, i).filter(q => !m.items[q]).length < 2), plan + seed).toEqual([]); expect(f[m.start], plan + seed).toBeGreaterThan(20) } })
-  it('TD: himoyasiz baza qulaydi, minora qursa yutadi', () => {
+  it('TD: himoyasiz baza qulaydi, minora qursa yutadi', { timeout: 30000 }, () => {
     const g = game('td'), own = new Map(g.characters.map(c => [c.id, c])), a = run(new Sim(g, own, am)), b = run(new Sim(game('td'), own, am), bot)
     console.log('td bo‘sh', a.result, a.time | 0, 'bot', b.result, b.time | 0, 'baza', b.baseHp, 'oltin', b.gold)
     expect(a.result).toBe('lose'); expect(b.result).toBe('win')

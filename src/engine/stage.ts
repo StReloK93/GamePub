@@ -30,7 +30,7 @@ class Stage {
   sky = new THREE.HemisphereLight('#9fb4c4', '#5c5236', 1.1)
   /** Ekran silkinishi kuchi (birlikda), o‘zi so‘nadi */
   shake = 0
-  /** To‘liq ekranli oyna ortida rasm chizilmaydi: telefon qizimaydi, oyna silliq suriladi */ still = false
+  /** To‘liq ekranli oyna ortida rasm chizilmaydi: telefon qizimaydi, oyna silliq suriladi */ still = false; /** Pastki panel xaritani yopmasligi uchun pastga qo‘shimcha surish */ slack = 0
   onFrame: ((dt: number) => void) | null = null
   failed = ''
   before: (() => void) | null = null
@@ -112,7 +112,7 @@ class Stage {
   /** Ekrandagi siljishni xaritadagi siljishga aylantiradi. */
   pan(dx: number, dy: number, W: number, H: number) {
     const k = this.size / this.h, s = Math.sin(this.yaw), c = Math.cos(this.yaw), sx = -dx * k, sy = -dy * k / Math.sin(this.pitch)
-    this.target.x = clamp(this.target.x + sx * c + sy * s, 0, W); this.target.z = clamp(this.target.z - sx * s + sy * c, 0, H)
+    this.target.x = clamp(this.target.x + sx * c + sy * s, 0, W); this.target.z = clamp(this.target.z - sx * s + sy * c, 0, H + this.slack)
   }
   light(day: number) {
     const n = 1 - day

@@ -1,5 +1,5 @@
 import type { AssetDef, GameMap, Ground } from './types'
-import { emptyMap, field, gatesOf, GRASS, neighbours, PATH, route, WATER } from './map'
+import { emptyMap, field, gatesOf, GRASS, neighbours, PATH, route, WATER, redSide, riverZ } from './map'
 import { vnoise } from './relief'
 import { hash, pick, rng, type Rng } from './util'
 
@@ -212,14 +212,16 @@ const DRAW: Record<PlanId, (d: Draft) => void> = {
     const { m, w, h, kit } = d, N = w * h; d.trees = .94; d.dense = true; m.flat = true
     // Yon yo‘llar burchakda 90° buriladi, o‘rtadagisi qo‘rg‘ondan qo‘rg‘onga to‘g‘ri. Yo‘ldan boshqa joy yaxlit o‘rmon
     d.way([[7, 56], [7, 7], [56, 7]], 6.4, 4.6, 0); d.way([[7, 56], [56, 56], [56, 7]], 6.4, 4.6, 0); d.way([[7, 56], [56, 7]], 6.6, 4.6, 0)
-    // Ko‘k tomonning so‘qmoqlari va uyalari: bittasi chapda yolg‘iz, beshtasi o‘ng pastda to‘da
-    const camps: [number, number, number][] = [[18.5, 31, 3], [25, 49.4, 2], [30.6, 44.4, 1], [34, 50, 0], [39, 45.6, 2], [43, 50.6, 1]]
-    for (const p of [[[7, 29], [13, 31.4], [18.5, 31], [24.6, 34.4]], [[18.5, 31], [19, 24.4], [14.6, 19.6], [7, 18.6]], [[19, 24.4], [25.6, 27], [29.4, 33.4]], [[19, 24.4], [23.4, 20.6]], [[13, 31.4], [13.4, 37.4], [7, 39.6]], [[25, 49.4], [22, 44.6]], [[25, 49.4], [25.4, 56]], [[25, 49.4], [30.6, 44.4], [29.6, 38]], [[30.6, 44.4], [34, 50], [34.4, 56]], [[30.6, 44.4], [39, 45.6], [36.4, 40.4], [34.4, 33.6]], [[39, 45.6], [43, 50.6], [43.6, 56]], [[43, 50.6], [49, 49.6]]] as P2[][]) d.way(p, 2.1, 0, 1.4)
-    // Daryo ikki yarmi orasida qiya va past oqadi: sayoz joyidan kechib o‘tiladi, chuqurida ko‘l
-    const wet: number[] = [], low = (x: number, z: number, R: number) => d.room(x, z, R, R, { rough: .25, fn: i => { d.open[i] ||= 1; wet.push(i); if (m.ground[i] !== PATH) m.ground[i] = 3 } }); for (let t = 9; t < 55; t += 1.2) low(t, t, 2.5); low(45.6, 45.6, 3.4)
-    for (const [x, z] of [[13, 13], [20.4, 20.4], [39, 39]]) d.lake(x, z, 2, 1.7)
+    // Ko‘k tomonning so‘qmoqlari va uyalari, DotA kichik xaritasidagi joylarida: bittasi chapda yolg‘iz, beshtasi o‘ng pastda to‘da
+    const camps: [number, number, number][] = [[18.4, 31.4, 3], [30, 44.4, 1], [26.6, 49.6, 0], [38, 46.4, 2], [45.6, 47.8, 1], [43.6, 51.4, 2]]
+    // Har birinchi minora yonida o‘rmonga keng kirish bor: chap yo‘lda o‘ngga, o‘rtada ikki yonga, pastda yuqoriga
+    for (const p of [[[7, 27.4], [12.4, 29.4]], [[25.4, 37.8], [21.6, 35]], [[25.4, 37.8], [28.6, 41.4]], [[50.4, 56], [47.4, 53]]] as P2[][]) d.way(p, 3.6, 0, 0)
+    for (const p of [[[12.4, 29.4], [18.4, 31.4], [21.6, 35]], [[18.4, 31.4], [17.6, 25.4], [14, 19]], [[18.4, 31.4], [23, 29.4], [25.6, 26.4]], [[12.4, 29.4], [12, 36], [7, 39.4]], [[28.6, 41.4], [30, 44.4]], [[30, 44.4], [26.6, 49.6], [25.6, 56]], [[26.6, 49.6], [21.6, 46]], [[30, 44.4], [33.6, 41.4], [38, 46.4]], [[33.6, 41.4], [35, 35]], [[38, 46.4], [45.6, 47.8], [47.6, 44.6]], [[38, 46.4], [36.4, 51.4], [35.4, 56]], [[36.4, 51.4], [43.6, 51.4], [47.4, 53]], [[45.6, 47.8], [43.6, 51.4]], [[45.6, 47.8], [50.4, 49.6], [56, 51.4]]] as P2[][]) d.way(p, 2.3, 0, 1.2)
+    // Daryo egri oqadi: sayoz joyidan kechib o‘tiladi, chuqurida ko‘l
+    m.bend = true; const wet: number[] = [], rz = (x: number) => riverZ(x / 63) * 63, low = (x: number, z: number, R: number) => d.room(x, z, R, R, { rough: .25, fn: i => { d.open[i] ||= 1; wet.push(i); if (m.ground[i] !== PATH) m.ground[i] = 3 } }); for (let t = 2; t < 62; t += .8) low(t, rz(t), 2.5); low(47, 42, 3.4)
+    for (const x of [14.5, 25, 38]) d.lake(x, rz(x), 2, 1.6)
     for (const [x, z] of camps) { const c = d.at(x, z); d.room(x, z, 2.1, 2.1, { rough: .3 }); d.reserve(c, 1.6); d.each(c % w - 1, ((c / w) | 0) - 1, c % w + 1, ((c / w) | 0) + 1, i => { if (m.ground[i] === kit.main) m.ground[i] = kit.soil }) }
-    d.grass(13.6, 34.4, 1.3, 1.6); d.grass(21.6, 25, 1.4, 1.2); d.grass(28, 46.8, 1.4, 1.2); d.grass(41, 47.8, 1.3, 1.3); d.grass(36.4, 52, 1.5, 1.1)
+    d.grass(12.2, 33.6, 1.3, 1.6); d.grass(21.6, 29.8, 1.4, 1.2); d.grass(28, 47, 1.4, 1.2); d.grass(41.4, 46.4, 1.3, 1.3); d.grass(39.6, 51.4, 1.5, 1.1)
     // Qo‘rg‘on: baland maydon, devor bilan o‘ralgan, uchta darvozasi bor
     const [bx, bz] = [d.X(18), d.Z(45)], cut = bx - bz - Math.round(5 * d.k), inn = (x: number, z: number) => x < bx && z > bz && x - z < cut, gate = (x: number, z: number) => Math.abs(x - d.X(7)) <= 2.4 && z < bz + 3 || Math.abs(z - d.Z(56)) <= 2.4 && x > bx - 3 || Math.abs(x + z - d.X(7) - d.Z(56)) <= 3.4 && x - z >= cut - 3 && x > d.X(10)
     for (let i = 0; i < N; i++) m.level[i] = 1; for (const i of wet) m.level[i] = 0
@@ -237,10 +239,10 @@ const DRAW: Record<PlanId, (d: Draft) => void> = {
     for (const [x, z, id] of [[10, 40.6, 'lamp'], [4, 33, 'lamp'], [10, 25, 'lamp'], [4, 17, 'lamp'], [10.2, 10.4, 'ravoq'], [24, 53, 'lamp'], [31, 59, 'lamp'], [39, 53, 'lamp'], [47, 59, 'lamp'], [53, 53, 'ravoq'], [20.4, 46.6, 'lamp'], [22.4, 37, 'lamp'], [29.4, 38, 'lamp'], [16.4, 28.6, 'ruin'], [33, 47.6, 'ruin'], [22, 47.4, 'ruin']] as const) { const i = d.at(x, z); if (d.open[i] && m.ground[i] !== PATH) { m.items[i] = null; d.mark(i, id) } }
     m.spawn = d.at(4.6, 58); d.reserve(m.spawn, 1.6)
     // Ikkinchi yarmi birinchisining aylantirilgani: ikki tomon uchun imkoniyat teng. Boshliq daryoning o‘ng pastida, ikkalasiga bir xil uzoq
-    const turn = <T>(a: { [i: number]: T }) => { for (let i = 0; i < N; i++) { const x = i % w, z = (i / w) | 0, q = (x + .5) / w - (z + .5) / h; if (q > .001 || (Math.abs(q) <= .001 && x * 2 >= w)) a[i] = a[N - 1 - i] } }
-    turn(m.ground); turn(m.level); turn(m.items); turn(d.open); const C = camps.map(p => d.at(p[0], p[1])); m.start = N - 1 - m.spawn; m.base = m.start; m.camps = [...C, ...C.map(c => N - 1 - c)]; m.sizes = [...camps, ...camps].map(p => p[2]); m.pit = d.at(46, 46); m.runes = [d.at(26, 26), d.at(36.6, 36.6)]
-    for (const c of [m.pit, ...m.runes]) d.reserve(c, 1.6); d.each(d.X(46) - 2, d.Z(46) - 2, d.X(46) + 2, d.Z(46) + 2, i => { if (m.ground[i] !== PATH) m.ground[i] = 5 }); for (const [x, z] of [[43.4, 47.6], [48.6, 44.4]]) d.mark(d.at(x, z), 'ruin')
-    m.lanes = [[d.at(7, 31.5), d.at(7.6, 7.6), d.at(31.5, 7)], [[16, 47], [22.7, 40.3], [31.5, 31.5], [40.3, 22.7], [47, 16]].map(p => d.at(p[0], p[1])), [d.at(31.5, 56), d.at(55.4, 55.4), d.at(56, 31.5)]]; d.must.push(...m.lanes.flat(), ...m.camps, m.pit, ...m.runes)
+    const turn = <T>(a: { [i: number]: T }) => { for (let i = 0; i < N; i++) { const x = i % w, z = (i / w) | 0, q = redSide(m, x + .5, z + .5); if (q > .001 || (Math.abs(q) <= .001 && x * 2 >= w)) a[i] = a[N - 1 - i] } }
+    turn(m.ground); turn(m.level); turn(m.items); turn(d.open); const C = camps.map(p => d.at(p[0], p[1])); m.start = N - 1 - m.spawn; m.base = m.start; m.camps = [...C, ...C.map(c => N - 1 - c)]; m.sizes = [...camps, ...camps].map(p => p[2]); m.pit = d.at(47.4, 41.4); m.runes = [d.at(20, rz(20)), d.at(43, rz(43))]
+    for (const c of [m.pit, ...m.runes]) d.reserve(c, 1.6); d.each(d.X(47.4) - 2, d.Z(41.4) - 2, d.X(47.4) + 2, d.Z(41.4) + 2, i => { if (m.ground[i] !== PATH) m.ground[i] = 5 }); for (const [x, z] of [[45, 39], [50, 39.6]]) d.mark(d.at(x, z), 'ruin')
+    m.lanes = [[d.at(7, 31.5), d.at(7.6, 7.6), d.at(31.5, 7)], [[9, 54], [12.5, 50.5], [16, 47], [22.7, 40.3], [31.5, 31.5], [40.3, 22.7], [47, 16], [50.5, 12.5], [54, 9]].map(p => d.at(p[0], p[1])), [d.at(31.5, 56), d.at(55.4, 55.4), d.at(56, 31.5)]]; d.must.push(...m.lanes.flat(), ...m.camps, m.pit, ...m.runes)
   },
   maze(d) {
     const { m, r } = d, g = new Cells(d), { nx, nz, N } = g, rooms: number[][] = [], small = nx < 7 || nz < 6
@@ -328,7 +330,7 @@ function flip(m: GameMap, fx: boolean, fz: boolean): GameMap {
   return { ...m, ground: turn(m.ground), level: turn(m.level), items: turn(m.items), start: to(m.start), base: to(m.base), spawn: to(m.spawn), ...(m.gates && { gates: m.gates.map(to) }) }
 }
 /** Qizil tomonning yeri va daraxtlari boshqa: qaysi yarmida ekaningiz bir qarashda bilinadi. */
-function dusk(m: GameMap, theme: Theme) { if (theme !== 'forest') return; m.autumn = true; for (let i = 0; i < m.w * m.h; i++) { const x = i % m.w, z = (i / m.w) | 0; if ((x + .5) / m.w - (z + .5) / m.h <= .04) continue; if (m.items[i] === 'oak') m.items[i] = 'kuzgi'; else if (m.items[i] === 'berry') m.items[i] = 'kul-tosh' } }
+function dusk(m: GameMap, theme: Theme) { if (theme !== 'forest') return; m.autumn = true; for (let i = 0; i < m.w * m.h; i++) { const x = i % m.w, z = (i / m.w) | 0; if (redSide(m, x + .5, z + .5) <= .04) continue; if (m.items[i] === 'oak') m.items[i] = 'kuzgi'; else if (m.items[i] === 'berry') m.items[i] = 'kul-tosh' } }
 export function generateMap(o: GenOptions, assets: AssetDef[], tries = 0): GameMap {
   const plan = PLANS.find(p => p.id === (o.plan ?? (o.path ? 'ilon' : 'maydon')))!, d = new Draft(o.w, o.h, o.theme, o.seed, assets, ...(plan.grid ?? plan.size))
   const small = !!plan.path && (o.w < plan.size[0] * .72 || o.h < plan.size[1] * .72)

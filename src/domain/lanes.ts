@@ -16,7 +16,7 @@ const TOWER = [[1500, 38], [1900, 46], [2200, 54], [2200, 60]], RAX = [1700, 130
 /** Qo‘shin: [jon, zarba, tajriba, oltin] – piyoda, kamonchi, arava. */
 const TROOP = [[110, 7, 62, 42], [66, 10, 41, 46], [150, 17, 88, 74]]
 /** 1- va 2-minora yo‘lning qaysi ulushida: qisqa yon yo‘l, o‘rta, uzun yon yo‘l. Yon yo‘llar atayin teng emas: biri xavfsiz, biri qiyin. */
-const LAY = [[.34, .25], [.41, .33], [.47, .3]]
+const LAY = [[.33, .21], [.37, .25], [.48, .25]]
 /** O‘rmon uyalari kichigidan qadimgisigacha: [nechta, jon, zarba, tajriba, oltin]. */
 const WILD = [[3, 60, 5, 26, 19], [2, 130, 10, 48, 42], [2, 230, 17, 88, 65], [2, 460, 30, 170, 125]]
 /** Ko‘rish masofasi: qahramon, qo‘shin, bino. */
@@ -37,7 +37,7 @@ export class Lanes {
   private to = new Map<number, Int16Array>(); private camps: Camp[] = []; private queue: { t: number; def: CharacterDef; team: 0 | 1; lane: number; kind: number; up: number }[] = []; private runeT = 0; private wildT: number; private bossT = 0; private lookT = 0; private doors: number[][] = [[], []]; private meet: [number, number] = [-1, -1]; private meetT = 90; private calm = new Map<number, boolean>(); private calmT = 0
   constructor(private s: Sim, private b: Block, defs: (k: string) => CharacterDef[], assets: Map<string, AssetDef>) {
     const m = s.map, A = m.spawn, B = m.start; this.timer = num(b, 'first'); this.T = TEMPOS[b.p.pace === 'full' ? 'full' : 'fast']; this.wildT = this.T.wild0; this.sight = [new Uint8Array(m.w * m.h), new Uint8Array(m.w * m.h)]
-    const own = (id: string) => assets.get(id) ?? starterAssets().find(a => a.id === id)!; this.cart = own('ballista')
+    /* Yurak va minoralar: uchinchi minora qo‘rg‘on ichida, tepalikda, kazarmalar darrov orqasida */ const own = (id: string) => assets.get(id) ?? starterAssets().find(a => a.id === id)!; this.cart = own('ballista')
     // Xaritada yo‘llar belgilanmagan bo‘lsa, ikki qo‘rg‘on orasida bitta to‘g‘ri yo‘l bo‘ladi
     this.routes = (m.lanes?.length ? m.lanes : [[]]).map(l => [A, ...l, B])
     this.pool = { blue: defs('blue'), red: defs('red'), bfoot: defs('bfoot'), rfoot: defs('rfoot'), bbow: defs('bbow'), rbow: defs('rbow'), wild: defs('wild'), boss: defs('boss') }
@@ -47,12 +47,12 @@ export class Lanes {
     for (const team of [0, 1] as const) {
       const home = s.center(team ? B : A), away = (P: number[], R: number) => { const k = P.findIndex(c => { const q = s.center(c); return Math.hypot(q.x - home.x, q.z - home.z) >= R * K }); return k < 0 ? Math.round(P.length * .1) : k }
       const mid = this.walk(team ? [...this.routes[this.routes.length >> 1]].reverse() : this.routes[this.routes.length >> 1]), h = s.center(mid[away(mid, 12)] ?? mid[0]), dx = h.x - home.x, dz = h.z - home.z, l = Math.hypot(dx, dz) || 1, at = (d: number, q: number) => this.free(home.x + (dx * d + dz * q) / l, home.z + (dz * d - dx * q) / l)
-      if (look) this.cores[team] = this.raise(team, -1, CORE, at(5.4 * K, 0), look)
-      if (set.length) for (const q of [-2.3, 2.3]) this.raise(team, -1, 4, at(7.6 * K, q * K), set[set.length - 1])
+      if (look) this.cores[team] = this.raise(team, -1, CORE, at(5 * K, 0), look)
+      if (set.length) for (const q of [-1.35, 1.35]) this.raise(team, -1, 4, at(6.1 * K, q * K), set[set.length - 1])
       this.routes.forEach((r, lane) => {
-        const P = this.walk(team ? [...r].reverse() : r); this.doors[team][lane] = P[away(P, 11)] ?? P[0]
-        if (set.length) for (let tier = 1; tier < 4; tier++) { const c = this.middle(P, tier === 3 ? away(P, 15.2) : Math.round(P.length * LAY[lane === 1 || this.routes.length !== 3 ? 1 : (lane === 0) === (team === 0) ? 0 : 2][tier - 1])); if (c >= 0) this.raise(team, lane, tier, c, set[Math.min(tier, set.length) - 1]) }
-        for (const k of [0, 1] as const) { const c = this.side(P, away(P, 10.6), k ? -1 : 1); if (c >= 0) this.raise(team, lane, 3, c, barn, k) }
+        const P = this.walk(team ? [...r].reverse() : r); this.doors[team][lane] = P[away(P, 8)] ?? P[0]
+        if (set.length) for (let tier = 1; tier < 4; tier++) { const c = this.middle(P, tier === 3 ? away(P, 10.9) : Math.round(P.length * LAY[lane === 1 || this.routes.length !== 3 ? 1 : (lane === 0) === (team === 0) ? 0 : 2][tier - 1])); if (c >= 0) this.raise(team, lane, tier, c, set[Math.min(tier, set.length) - 1]) }
+        for (const k of [0, 1] as const) { const c = this.side(P, away(P, 8.7), k ? -1 : 1); if (c >= 0) this.raise(team, lane, 3, c, barn, k) }
       })
     }
     this.camps = [...(m.camps ?? []).map((cell, i) => ({ cell, ids: [], size: m.sizes?.[i] ?? i % 3, boss: false })), ...(m.pit !== undefined && m.pit >= 0 ? [{ cell: m.pit, ids: [], size: 3, boss: true }] : [])]; for (const c of this.camps) if (c.boss) this.fill(c)
@@ -83,7 +83,7 @@ export class Lanes {
     const m = this.s.map, w = m.w, p = P[Math.min(P.length - 1, k)], x = p % w, z = (p / w) | 0, a = P[Math.max(0, k - 5)], b = P[Math.min(P.length - 1, k + 5)], dx = b % w - a % w, dz = ((b / w) | 0) - ((a / w) | 0), l = Math.hypot(dx, dz) || 1; let best = -1, bs = 1e9
     for (let Z = z - 4; Z <= z + 4; Z++) for (let X = x - 4; X <= x + 4; X++) {
       const c = Z * w + X; if (X < 1 || Z < 1 || X >= w - 1 || Z >= m.h - 1 || m.ground[c] === WATER || this.s.blocked[c]) continue
-      const on = m.ground[c] === PATH || neighbours(m, c).some(q => m.ground[q] === PATH) ? 0 : 1.2, along = Math.abs((X - x) * dx + (Z - z) * dz) / l, d = Math.hypot(X - x, Z - z), off = ((X - x) * dz - (Z - z) * dx) / l, v = Math.abs(d - 2.1) + along * .8 + on + (m.ground[c] === PATH ? 3 : 0) + (m.items[c] ? .6 : 0) + Math.abs(m.level[c] - m.level[p]) * 2 + (walkable(m, c) || neighbours(m, c).some(q => walkable(m, q)) ? 0 : 5) + (way && off * way < 1 ? 6 : 0) + (this.forts.some(f => Math.hypot(f.x - X - .5, f.z - Z - .5) < 1.7) ? 8 : 0); if (v < bs) { bs = v; best = c }
+      const on = m.ground[c] === PATH || neighbours(m, c).some(q => m.ground[q] === PATH) ? 0 : 1.2, along = Math.abs((X - x) * dx + (Z - z) * dz) / l, d = Math.hypot(X - x, Z - z), off = ((X - x) * dz - (Z - z) * dx) / l, v = Math.abs(d - 2.1) + along * .8 + on + (m.ground[c] === PATH ? 9 : 0) + (m.items[c] ? .6 : 0) + Math.abs(m.level[c] - m.level[p]) * 2 + (walkable(m, c) || neighbours(m, c).some(q => walkable(m, q)) ? 0 : 5) + (way && off * way < 1 ? 6 : 0) + (this.forts.some(f => Math.hypot(f.x - X - .5, f.z - Z - .5) < 1.7) ? 8 : 0); if (v < bs) { bs = v; best = c }
     }
     return best
   }

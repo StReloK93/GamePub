@@ -28,7 +28,7 @@ const HASH: Record<View, string> = { games: 'oyinlar', characters: 'personajlar'
 
 function fresh(): Saved {
   const lib = { assets: starterAssets(), characters: starterCharacters(), items: starterItems() }, games = TEMPLATES.map(t => gameFrom(t, lib))
-  return { v: 1, look: 14, ...lib, games, current: games[0].id, settings: { quality: 'auto', fps: false, sound: .7, music: .35, name: '' } }
+  return { v: 1, look: 15, ...lib, games, current: games[0].id, settings: { quality: 'auto', fps: false, sound: .7, music: .35, name: '' } }
 }
 const valid = (d: unknown): d is Saved => { const s = d as Saved; return !!s && s.v === 1 && Array.isArray(s.characters) && s.characters.length > 0 && Array.isArray(s.assets) && s.assets.length > 0 && Array.isArray(s.games) && s.games.length > 0 }
 /** Eski saqlangan ishlarga yangi sozlama va yangi tayyor narsalarni qo‘shadi, borini o‘zgartirmaydi. */
@@ -120,7 +120,13 @@ function upgrade(d: Saved): Saved {
     d.games.push(...kept)
   }
   for (const g of d.games) { g.assets.forEach(a => fillAsset(a)); g.characters.forEach(fillChar) }
-  return { ...d, look: 14, settings: { ...f.settings, ...d.settings } }
+  // Egri daryo, qo‘rg‘on ichidagi kristall va minoralar. Odam o‘zgartirgan karta nusxasi saqlanadi
+  if ((d.look ?? 0) < 15) {
+    const now = f.games[TEMPLATES.findIndex(x => x.id === 'lanes')], gem = f.assets.find(a => a.id === 'yurak')!, kept: Game[] = []; if (!d.assets.some(a => a.id === gem.id)) d.assets.push(clone(gem))
+    for (const g of d.games) { const b = find(g, 'lanes'); if (!b) continue; if (!g.assets.some(a => a.id === gem.id)) g.assets.push(clone(gem)); if (!g.old && g.name === now.name) { if (d.look === 14 && mapSum(g.map) !== '1a165oe') kept.push({ ...clone(g), id: uid(), name: g.name + ' (eski)', old: true }); g.map = clone(now.map); if (b.p.core === 'castle') b.p.core = gem.id } }
+    d.games.push(...kept)
+  }
+  return { ...d, look: 15, settings: { ...f.settings, ...d.settings } }
 }
 function load(): Saved {
   try { const d = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (valid(d)) return upgrade(d) } catch { /* xotira yopiq bo‘lsa yangidan boshlaymiz */ }
