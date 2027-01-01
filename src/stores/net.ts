@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import type { Cmd, Fx, Seat, Sim } from '../domain/sim'
 import type { AssetDef, CharacterDef, Game } from '../domain/types'
+import { find } from '../domain/blocks'
 import { launch } from '../domain/launch'
 import { useStudio } from './studio'
 
@@ -40,7 +41,7 @@ export const useNet = defineStore('net', () => {
   const sidesOf = (g: Game) => g.blocks.some(b => b.type === 'team') ? 'Ko‘k jamoa|Qizil jamoa' : (b => b ? b.p.role === 'seek' ? 'Qidiraman|Yashirinaman' : 'Yashirinaman|Qidiraman' : '')(g.blocks.find(x => x.type === 'seek'))
   /** Xona egasi tanlagan rejim va qiyinlik. Do‘stlar bilan har kimning qahramoni bo‘ladi. */
   const ready = () => launch(s.game, { ...s.choice, mode: s.choice.mode === 'towers' ? 'both' : s.choice.mode })
-  function lobby() { if (role.value !== 'host') return; title.value = s.game.name; sided.value = sidesOf(ready()); chars.value = s.game.characters; toAll({ k: 'lobby', title: title.value, sided: sided.value, chars: chars.value, peers: peers.value }) }
+  function lobby() { if (role.value !== 'host') return; title.value = s.game.name; sided.value = sidesOf(ready()); chars.value = find(s.game, 'lanes') ? [] : s.game.characters; toAll({ k: 'lobby', title: title.value, sided: sided.value, chars: chars.value, peers: peers.value }) }
   function choose(char: string, side: 0 | 1) { const p = mine.value; if (!p) return; Object.assign(p, { char, side }); if (role.value === 'host') lobby(); else up({ k: 'pick', char, side }) }
   function begin() {
     const g = ready(), seats = peers.value.map(p => ({ name: p.name, char: p.char, side: p.side })), base = { k: 'start' as const, game: { ...g, assets: [], characters: [] } as Game, chars: g.characters, assets: g.assets, seats, seed: (Math.random() * 1e6) | 0 }

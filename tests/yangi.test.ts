@@ -1,3 +1,4 @@
+import { SHOPS } from '../src/domain/shops'
 import { describe, expect, it } from 'vitest'
 import { advise, ISTATS, itemMap } from '../src/domain/items'
 import { traitOf } from '../src/domain/traits'
@@ -41,7 +42,7 @@ it('chizish shakllari', () => {
 it('uch yo‘l: minoralar tartib bilan ochiladi, qo‘rg‘on qulasa o‘yin tugaydi, uyga qaytadi', () => {
   const s = new Sim(game('lanes'), cm, am, { seed: 2 }), L = s.lanes!, fort = (t: number, l: number, n: number) => L.forts.find(f => f.team === t && f.fort!.lane === l && f.fort!.tier === n && f.fort!.rax === undefined)!
   expect(L.forts.length).toBe(36); for (const f of L.forts) expect(L.open(f)).toBe(f.fort!.tier === 1); expect(L.open(L.cores[1])).toBe(false)
-  run(s, 12); for (const t of [0, 1]) for (const l of [0, 1, 2]) expect(s.units.some(u => u.ai === 'lane' && u.team === t && u.lane === l)).toBe(true)
+  run(s, 64); for (const t of [0, 1]) for (const l of [0, 1, 2]) expect(s.units.some(u => u.ai === 'lane' && u.team === t && u.lane === l)).toBe(true)
   const u = s.hero!, h = { x: u.x, z: u.z }; Object.assign(u, s.center(s.map.pit!)); u.x -= 4; for (const q of s.units) if (q.ai === 'wild') q.dead = 0; expect(s.command(0, { t: 'home' })).toBe(true); run(s, 3.2); expect(s.command(0, { t: 'home' })).toBe(false); expect(Math.hypot(u.x - h.x, u.z - h.z)).toBeLessThan(3)
   const n = new Sim(s.game, cm, am, { seed: 2 }); n.apply(JSON.parse(JSON.stringify(s.snapshot(true)))); expect(n.lanes!.forts.map(f => Math.round(f.hp))).toEqual(L.forts.map(f => Math.round(f.hp)))
   for (const k of [1, 2, 3]) { const f = fort(1, 1, k); expect(L.open(f)).toBe(true); f.hp = 0; f.dead = 0 } expect(L.open(L.cores[1])).toBe(false); for (const f of L.forts) if (f.team === 1 && f.fort!.tier === 4) { expect(L.open(f)).toBe(true); f.hp = 0; f.dead = 0 } expect(L.open(L.cores[1])).toBe(true); L.cores[1].hp = 0; L.cores[1].dead = 0; run(s, 1); expect(s.result).toBe('win')
@@ -51,6 +52,14 @@ describe('uch yo‘l: DotA qoidalari', () => {
   const mk = (hero = '') => new Sim(launch(gameFrom(TEMPLATES.find(t => t.id === 'lanes')!, { assets: A, characters: C }), { mode: 'one', diff: 1, hero }), cm, am, { seed: 4 })
   /** Qahramon yonida bitta raqib va bitta o‘z askari. */
   const pair = (s: Sim) => { const u = s.players[0].unit!, c = s.cellAt(u.x, u.z), put = (t: 0 | 1, d: number) => { const e = s.unit(cm.get('askar')!, c, 1, t, 'lane'); e.x = u.x + d; e.lane = 1; e.max = e.hp = 100; s.units.push(e); return e }; return { u, foe: put(1, .9), own: put(0, -.9) } }
+  it('yig‘ma buyumlarning o‘z xususiyati bor va u ishlaydi', () => {
+    for (const i of SHOPS.yol.items) if (i.from.length) expect(!!(i.act || i.prop), i.id).toBe(true)
+    const s = mk('knight'), { u, foe } = pair(s), p = s.players[0], e = s.units.find(q => q.kit && q.team === 1)!, give = (...L: string[]) => { p.items = L; p.useCd = {}; s.lanes!.look(1) }, near = () => { Object.assign(e, { x: u.x + .8, z: u.z, hp: 5000, max: 5000, safe: 0 }); u.safe = 0 }
+    near(); give('y-krit'); foe.dead = 2; s['blow'](u, e, u.dmg, 0); expect(e.hp).toBeLessThan(5000 - u.dmg * 1.1); expect(p.useCd.nishon).toBe(7); expect(u.kit!.dealt).toBeGreaterThan(0)
+    near(); give('y-zahar'); s['blow'](u, e, u.dmg, 0); expect(e.thin).toBe(4); near(); give('y-olmas'); u.hp = 5; s.hurt(u, 900, 1, e); expect(u.dead).toBeLessThan(0); expect(u.hp).toBeGreaterThan(50)
+    u.safe = 0; u.hp = u.max; give('y-zumrad'); s.castKit(e, 0, u); expect(u.hp).toBe(u.max); give('y-zirh'); near(); expect(s.command(0, { t: 'use', i: 0 })).toBe(true); s.hurt(u, 40, 1, e); expect(e.hp).toBeLessThan(5000)
+    give('y-toj'); u.kit!.cd = [9, 9, 9, 9]; expect(s.command(0, { t: 'use', i: 0 })).toBe(true); expect(u.kit!.cd).toEqual([0, 0, 0, 0]); s.fx.length = 0; e.told = -1; e.stun = 0; e.kit!.cd = [0, 0, 0, 0]; e.kit!.lv = [1, 1, 1, 1]; e.kit!.mp = 999; s.castKit(e, kitOf(e.def).skills.findIndex(k => k.id), u); expect(s.fx.some(f => f.type === 'cast' && f.id === e.id && f.team === 1)).toBe(true)
+  })
   it('mahorat ochko bilan o‘rganiladi, mana sarflaydi, kuchlisi 6-darajada ochiladi', () => {
     const s = mk(), u = s.players[0].unit!, h = u.kit!; expect(s.command(0, { t: 'cast', i: 1 })).toBe(false); expect(s.command(0, { t: 'learn', i: 3 })).toBe(false); expect(s.command(0, { t: 'learn', i: 0 })).toBe(true); expect(s.command(0, { t: 'learn', i: 0 })).toBe(false)
     const m = h.mp; expect(s.command(0, { t: 'cast', i: 0 })).toBe(true); expect(h.mp).toBeLessThan(m); expect(s.command(0, { t: 'cast', i: 0 })).toBe(false); s.study(u, 2200); expect(h.rank).toBeGreaterThanOrEqual(6); expect(s.command(0, { t: 'learn', i: 3 })).toBe(true)

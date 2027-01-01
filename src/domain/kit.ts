@@ -50,8 +50,8 @@ export const xpNeed = (r: number) => r >= TOP ? 0 : 100 + 100 * Math.min(r, 5) +
 /** Mahoratni hozir o‘rgansa bo‘ladimi: oddiylari 1, 3, 5, 7-darajada, kuchlisi 6, 11, 16-da. 4 – xususiyatlar. */
 export const canLearn = (h: Hero, i: number) => h.pts > 0 && h.lv[i] < MAXLV[i] && (i === 4 || h.rank >= (i === 3 ? 6 + 5 * h.lv[3] : 1 + 2 * h.lv[i]))
 /** Qahramonning jang davomidagi holati: bot ham, o‘yinchi ham. lv: to‘rt mahorat va xususiyat bosqichlari. */
-export interface Hero { lv: number[]; cd: number[]; mp: number; mmax: number; xp: number; rank: number; pts: number; st: Partial<Record<IStat, number>>; kills: number; deaths: number; helps: number; hits: number; denies: number; /** Qayta tirilish buyumining qolgan vaqti */ soul: number; /** Oxirgi zarar bergan raqib qahramonlar */ by: Map<number, number> }
-export const newHero = (): Hero => ({ lv: [0, 0, 0, 0, 0], cd: [0, 0, 0, 0], mp: 0, mmax: 0, xp: 0, rank: 1, pts: 1, st: {}, kills: 0, deaths: 0, helps: 0, hits: 0, denies: 0, soul: 0, by: new Map() })
+export interface Hero { lv: number[]; cd: number[]; mp: number; mmax: number; xp: number; rank: number; pts: number; st: Partial<Record<IStat, number>>; kills: number; deaths: number; helps: number; hits: number; denies: number; /** Raqib qahramonlarga bergan zarari */ dealt: number; /** Qayta tirilish buyumining qolgan vaqti */ soul: number; /** Oxirgi zarar bergan raqib qahramonlar */ by: Map<number, number> }
+export const newHero = (): Hero => ({ lv: [0, 0, 0, 0, 0], cd: [0, 0, 0, 0], mp: 0, mmax: 0, xp: 0, rank: 1, pts: 1, st: {}, kills: 0, deaths: 0, helps: 0, hits: 0, denies: 0, dealt: 0, soul: 0, by: new Map() })
 /** Uch xususiyat va ularning har darajada o‘sishi. */
 export function attrs(d: CharacterDef, h: Hero) { const m = kitOf(d).main, up = h.rank - 1, of = (k: Main) => Math.round((k === m ? 21 : 15) + up * (k === m ? 2.6 : 1.7) + 2 * h.lv[4]); return { kuch: of('kuch'), chaqqon: of('chaqqon'), aql: of('aql'), main: m } }
 /** Mahorat kuchi: bosqich, daraja va aql bilan o‘sadi. */

@@ -98,12 +98,15 @@ Namuna: Warcraft III dagi DotA 6.83 (solishtirish: `dota-solishtirish/farqlar.md
 - **Ko‘rish**: jamoa ko‘rmagan joyda raqib ko‘rinmaydi (`Lanes.look`), ustida och soya (`TeamFog`, `engine/fog.ts`). Sayoz daryo: `engine/shoal.ts`.
 - **Panel**: `components/LanesHud.vue`. Kompyuterda pastki panel: Q W E R mahorat (sichqoncha turgan joyga), Shift bilan o‘rganish, A zarba, S to‘xtash, T binoga ko‘chish, C kamerani qaytarish, Tab jadval, ekran cheti kamerani suradi. Jostik usulida mahoratlar Q E R F. Telefonda mahorat tugmasini bosib surilsa mo‘ljalga olinadi.
 - **Do‘kon** (`domain/shops.ts` dagi `yol`, `components/LanesShop.vue`): faqat uyda. Qahramon uyga kirsa, pastdagi jang tugmalari o‘rniga do‘kon ikonkalari chiqadi; bosilsa to‘liq ekranli do‘kon ochiladi, yakka o‘yin kutib turadi. Minoralar yo‘l o‘rtasida (`lanes.ts` dagi `middle`). Karta DotA kichik xaritasidan o‘lchangan: egri daryo `map.ts` dagi `riverZ`, uyalar va so‘qmoqlar `levels.ts` dagi `uchyol`. Kompyuterda boshqaruv DotA dagidek: o‘ng tugma yurish va urish, chap tugma tanlash, A keyin chap tugma hujum, ekran cheti yoki strelkalar kamera. Erkin kamera: telefonda o‘ng yarmini surish, ikki barmoq yoki kichik xarita, “Qahramonga” tugmasi qaytaradi. Uydan kuryer qush olgan odam uzoqdan ham xarid qiladi, qush buyumni yetkazadi (`canShop`, `trip`, `barter`). Kuryerni urib bo‘lmaydi.
+- **Buyum xususiyati**: bosiladigani `ACTS`, o‘zi ishlaydigani `PROPS` (`domain/items.ts`), qaysi buyumda qaysisi `OWN` da (`domain/shops.ts`), ta’siri `sim.ts` dagi `blow`, `hurt`, `spoils`, `useItem` da.
+- **Mahoratni sezish**: `sim.tell` skill boshlanganini e’lon qiladi (`cast` fx): oyoq ostida doira, tepasida nomi (`PlayView.vue` dagi `shouts`). Botlar uchun tayyorlanish vaqti `lanes.ts` dagi `mind` da.
+- **Holat qatori**: `domain/status.ts` va `components/StatusRow.vue`. Yakuniy jadval: `components/ScoreTable.vue`.
 - **Tanlash** (`components/UnitCard.vue`): telefonda bir barmoqni bosib turib, ikkinchisi bilan jonzotga tegilsa xususiyatlari chiqadi, hech kim yurmaydi. Kompyuterda chap tugma. Dushmanga bitta barmoq bilan tegilsa (jostik usulida ham) qahramon unga hujum qiladi.
 - **Ekrandagi sonlar**: faqat o‘z krit zarbangiz (qizil) va olingan oltin (sariq).
 
 ## Til
 
-Dastur ingliz tilida ochiladi, o‘zbekchasi Sozlamalar > Language / Til da. Kodda matnlar o‘zbekcha yoziladi, `tools/til.mjs` yig‘ish paytida `src/lang/en.json` dagi har matnni tarjimaga ulaydi. Yangi matn qo‘shilsa, `en.json` ga inglizchasi ham yoziladi; yetishmaganini `node tools/til.mjs` yoki testlar ko‘rsatadi. Saqlangan o‘yinlardagi tayyor nomlar ham almashadi, odam o‘zi yozgan nomlar o‘zgarmaydi.
+Dastur ingliz tilida ochiladi, o‘zbekcha va ruscha bosh sahifada yoki Sozlamalar > Language / Til da tanlanadi. Kodda matnlar o‘zbekcha yoziladi, `tools/til.mjs` yig‘ish paytida `src/lang/en.json` dagi har matnni tarjimaga ulaydi. Yangi matn qo‘shilsa, `en.json` ga inglizchasi, `ru.json` ga ruschasi ham yoziladi; yetishmaganini `node tools/til.mjs` yoki testlar ko‘rsatadi. Saqlangan o‘yinlardagi tayyor nomlar ham almashadi, odam o‘zi yozgan nomlar o‘zgarmaydi.
 
 ## Qorong‘ulik
 “Qorong‘ulik” bloki qo‘yilgan kartada o‘yinchi faqat ko‘zi tushgan joyni ko‘radi (oldida va atrofida necha katak ekani blokda). Qoida: `sim.ts` (`shows`, `lookR`), ko‘rinishi: `engine/fog.ts`.

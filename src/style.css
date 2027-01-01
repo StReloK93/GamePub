@@ -6,9 +6,11 @@
 @custom-variant wide { @media (min-width: 64rem), (orientation: landscape) and (max-height: 520px) { @slot; } }
 @custom-variant thin { @media (max-width: 63.99rem) and (min-height: 520.1px), (max-width: 63.99rem) and (orientation: portrait) { @slot; } }
 @custom-variant short { @media (orientation: landscape) and (max-height: 520px) { @slot; } }
+/* Outfit da kirill harflari yo‘q: ruscha matn Onest bilan chiqadi, boshqa tillarda u yuklanmaydi */
+@font-face { font-family: "Onest Variable"; font-weight: 100 900; font-display: swap; src: url("@fontsource-variable/onest/files/onest-cyrillic-wght-normal.woff2") format("woff2-variations"); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
 @theme {
-  --font-sans: "Outfit Variable", system-ui, sans-serif;
-  --font-display: "Outfit Variable", system-ui, sans-serif;
+  --font-sans: "Outfit Variable", "Onest Variable", system-ui, sans-serif;
+  --font-display: "Outfit Variable", "Onest Variable", system-ui, sans-serif;
   --color-ink: #1b2414;
   --color-edge: #0c110e;
   --color-glass: rgb(16 23 19 / .72);
@@ -115,3 +117,9 @@ input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 0; bord
 
 /* Tugma ustidagi klaviatura harfi: faqat kompyuterda */
 .kb { position: absolute; top: 2px; left: 50%; translate: -50% 0; padding: 1px 4px; border-radius: 6px; background: rgb(12 17 14 / .85); color: var(--color-pale); font: 600 11px/1 var(--font-sans); pointer-events: none; }
+
+/* O‘yin oldidagi tanlovlar: qisqa, bir xil balandlikdagi tugmalar */
+.tanlov { & > h3 { margin-bottom: .375rem; font-size: 1rem; color: var(--color-soft); } & button { min-height: 2.75rem; padding: .5rem .25rem; text-align: center; line-height: 1.2; } & button b { display: block; font-size: 1rem; font-weight: 600; } & button small { display: block; margin-top: .125rem; font-size: .8125rem; opacity: .8; } }
+/* Bosh menyu tugmalari */
+.menyu { display: flex; align-items: center; gap: .875rem; height: 3.75rem; padding: 0 1.25rem; border-radius: 16px; background: rgb(20 28 23 / .86); font-size: 1.25rem; font-weight: 600; transition: filter .12s; &:hover { filter: brightness(1.15); } }
+.pauza { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .25rem; height: 3.5rem; border-radius: 14px; background: rgb(255 255 255 / .06); font-size: .8125rem; font-weight: 500; &:hover { background: var(--color-well-2); } }

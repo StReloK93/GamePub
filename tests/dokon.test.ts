@@ -5,6 +5,7 @@ import { starterCharacters } from '../src/domain/characters'
 import { fullPrice, lanePlan } from '../src/domain/items'
 import { SHOPS } from '../src/domain/shops'
 import en from '../src/lang/en.json'
+import ru from '../src/lang/ru.json'
 import { Sim } from '../src/domain/sim'
 // @ts-expect-error oddiy .mjs fayl
 import { til } from '../tools/til.mjs'
@@ -26,4 +27,7 @@ it('hamma o‘zbekcha matnning inglizchasi bor', () => {
   const dict = new Set(Object.keys(en)), miss = new Set<string>(), all = import.meta.glob(['../src/**/*.ts', '../src/**/*.vue', '!../src/lang.ts'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>
   for (const f in all) til(all[f], f, dict, (s: string) => { if (/‘/.test(s) && !/^\[|#include|diffuseColor|vec3/.test(s) && s !== 'O‘zbekcha') miss.add(s) })
   expect(Object.keys(all).length).toBeGreaterThan(40); expect([...miss]).toEqual([])
+})
+it('ruschasi ham to‘liq, o‘rinbosarlari joyida', () => {
+  const R = ru as Record<string, string>, holes = (s: string) => (s.match(/\{\d\}/g) ?? []).sort().join(); expect(Object.keys(en).filter(k => R[k] === undefined || (!R[k].trim() && k.trim() !== 'taga'))).toEqual([]); for (const k in R) { expect(k in en, k).toBe(true); expect(holes(R[k]), k).toBe(holes(k)) }
 })

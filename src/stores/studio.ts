@@ -3,9 +3,10 @@ import { computed, reactive, ref, watch } from 'vue'
 import { fillAsset, newAsset, plainAssets, starterAssets } from '../domain/assets'
 import { block, BLOCKS, find, gameFrom, problems, TEMPLATES, type Template } from '../domain/blocks'
 import { fillChar, plainCharacters, starterCharacters } from '../domain/characters'
-import { firstMode, launch, modesOf, type ModeId, type Pick } from '../domain/launch'
+import { firstMode, launch, modesOf, versus, type ModeId, type Pick } from '../domain/launch'
 import { TUNES, tuneChar } from '../domain/traits'
 import { starterItems, type ItemDef } from '../domain/items'
+import { SHOPS } from '../domain/shops'
 import { mapSum } from '../domain/map'
 import { toLang, toUz } from '../lang'
 import type { AssetDef, AssetKind, Block, BlockType, CharacterDef, Game } from '../domain/types'
@@ -28,7 +29,7 @@ const HASH: Record<View, string> = { games: 'oyinlar', characters: 'personajlar'
 
 function fresh(): Saved {
   const lib = { assets: starterAssets(), characters: starterCharacters(), items: starterItems() }, games = TEMPLATES.map(t => gameFrom(t, lib))
-  return { v: 1, look: 15, ...lib, games, current: games[0].id, settings: { quality: 'auto', fps: false, sound: .7, music: .35, name: '' } }
+  return { v: 1, look: 17, ...lib, games, current: games[0].id, settings: { quality: 'auto', fps: false, sound: .7, music: .35, name: '' } }
 }
 const valid = (d: unknown): d is Saved => { const s = d as Saved; return !!s && s.v === 1 && Array.isArray(s.characters) && s.characters.length > 0 && Array.isArray(s.assets) && s.assets.length > 0 && Array.isArray(s.games) && s.games.length > 0 }
 /** Eski saqlangan ishlarga yangi sozlama va yangi tayyor narsalarni qo‘shadi, borini o‘zgartirmaydi. */
@@ -126,7 +127,11 @@ function upgrade(d: Saved): Saved {
     for (const g of d.games) { const b = find(g, 'lanes'); if (!b) continue; if (!g.assets.some(a => a.id === gem.id)) g.assets.push(clone(gem)); if (!g.old && g.name === now.name) { if (d.look === 14 && mapSum(g.map) !== '1a165oe') kept.push({ ...clone(g), id: uid(), name: g.name + ' (eski)', old: true }); g.map = clone(now.map); if (b.p.core === 'castle') b.p.core = gem.id } }
     d.games.push(...kept)
   }
-  return { ...d, look: 15, settings: { ...f.settings, ...d.settings } }
+  // Jang 1 daqiqa tayyorgarlikdan keyin boshlanadi
+  if ((d.look ?? 0) < 16) for (const g of d.games) { const b = find(g, 'lanes'); if (b?.p.first === 8) b.p.first = 60 }
+  // Yig‘ma buyumlarga o‘z xususiyati qo‘shildi. Odam o‘zi tanlagan tugmali ta’sir saqlanadi
+  if ((d.look ?? 0) < 17) for (const g of d.games) if (find(g, 'lanes')) for (const i of g.items ?? []) { const n = SHOPS.yol.items.find(q => q.id === i.id); if (n && !i.act && !i.prop) { if (n.act) i.act = n.act; if (n.prop) i.prop = n.prop } }
+  return { ...d, look: 17, settings: { ...f.settings, ...d.settings } }
 }
 function load(): Saved {
   try { const d = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (valid(d)) return upgrade(d) } catch { /* xotira yopiq bo‘lsa yangidan boshlaymiz */ }
@@ -164,7 +169,7 @@ export const useStudio = defineStore('studio', () => {
   const edit = (id?: string) => { if (id) data.current = id; view.value = lastEdit.value }
   /** O‘yindan oldingi tanlov: rejim, qiyinlik, qahramon. */
   const setup = ref(false), run = ref<Game | null>(null)
-  const choice = computed((): Pick => { const g = game.value, p = data.picks?.[g.id], m = modesOf(g); return { mode: p && m.some(x => x.id === p.mode) ? p.mode : firstMode(g), diff: p?.diff ?? 1, hero: p && charMap.value.has(p.hero) ? p.hero : '' } })
+  const choice = computed((): Pick => { const g = game.value, p = data.picks?.[g.id], m = modesOf(g); return { mode: p && m.some(x => x.id === p.mode) ? p.mode : firstMode(g), diff: p?.diff ?? 1, hero: p && charMap.value.has(p.hero) ? p.hero : '', size: p?.size || Number(versus(g)?.p.size ?? 0) } })
   const choose = (p: Partial<Pick>) => { data.picks ??= {}; data.picks[game.value.id] = { ...choice.value, ...p } }
   function ask() { if (issues.value.length) { view.value = 'rules'; say('Avval kamchiliklarni tuzating'); return } setup.value = true }
   function play(test = false) {

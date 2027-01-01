@@ -5,7 +5,7 @@ import { clone } from './util'
 /** O‘yin boshlanishidan oldingi tanlov: qanday o‘ynaladi, qanchalik qiyin, kim bilan. */
 export type ModeId = 'towers' | 'hero' | 'both' | 'hide' | 'seek' | 'one'
 export interface ModeInfo { id: ModeId; name: string; text: string }
-export interface Pick { mode: ModeId; diff: number; hero: string }
+export interface Pick { mode: ModeId; diff: number; hero: string; /** Har jamoada necha qahramon (0 – kartadagidek) */ size?: number }
 const MODE: Record<ModeId, ModeInfo> = {
   towers: { id: 'towers', name: 'Minora quraman', text: 'Oltinga minora qurib himoya qilasiz' }, hero: { id: 'hero', name: 'Qahramon bo‘laman', text: 'Dushmanlarni o‘zingiz to‘xtatasiz' }, both: { id: 'both', name: 'Ikkalasi birga', text: 'Ham qurasiz, ham jang qilasiz, dushman ko‘proq' },
   hide: { id: 'hide', name: 'Yashirinaman', text: 'Vaqt tugaguncha topilmang' }, seek: { id: 'seek', name: 'Qidiraman', text: 'Hammani vaqtida toping' }, one: { id: 'one', name: '', text: '' },
@@ -25,6 +25,10 @@ export function heroesOf(g: Game): CharacterDef[] {
   const foes = new Set(g.blocks.flatMap(b => b.type === 'waves' ? b.p.chars as string[] : b.type === 'boss' ? [b.p.char as string] : b.type === 'team' ? b.p.red as string[] : b.type === 'lanes' ? ['bfoot', 'rfoot', 'rbow', 'boss', 'wild'].flatMap(k => b.p[k] as string[]) : [])), mine = find(g, 'hero')?.p.char, L = g.characters.filter(c => !foes.has(c.id) || c.id === mine)
   return L.sort((a, b) => +(b.id === mine) - +(a.id === mine))
 }
+/** Jamoaga jamoa o‘ynaladigan blok: 1×1, 3×3, 5×5 shunga yoziladi. */
+export const versus = (g: Game) => find(g, 'lanes') ?? find(g, 'team')
+/** Karta turi: ro‘yxatda nomi yonida turadi. */
+export const kindOf = (g: Game) => find(g, 'lanes') ? 'Uch yo‘l jangi' : find(g, 'team') ? 'Jamoalar jangi' : find(g, 'seek') ? cursed(g) ? 'Quvlashmachoq' : 'Bekinmachoq' : find(g, 'craft') ? 'Omon qolish' : find(g, 'gems') ? 'Xazina yig‘ish' : defends(g) ? 'Qo‘rg‘on himoyasi' : 'Maydon jangi'
 /** Tanlovga qarab kartaning vaqtinchalik nusxasini tayyorlaydi. Kartaning o‘zi o‘zgarmaydi. */
 export function launch(src: Game, p: Pick): Game {
   const g = clone(src), D = DIFFS[p.diff] ?? DIFFS[1], drop = (...t: BlockType[]) => { g.blocks = g.blocks.filter(b => !t.includes(b.type)) }, need = (t: BlockType, v: Record<string, BlockValue> = {}) => { let b = find(g, t); if (!b) g.blocks.unshift(b = block(t, v)); return b }, scale = (b: Block, k: string, q: number, lo = 1) => { b.p[k] = Math.max(lo, Math.round(Number(b.p[k]) * q)) }
@@ -53,6 +57,7 @@ export function launch(src: Game, p: Pick): Game {
   if (find(g, 'lanes')) { g.hard.hp *= [1, 1.2, 1.3, 1.4][p.diff]; g.hard.dmg *= [1, 1.35, 1.5, 1.6][p.diff] }
   if (find(g, 'team')) { g.hard.hp *= 1.35; g.hard.dmg *= 1.3 }
   const sh = find(g, 'shop'), pw = find(g, 'powers'), tm = find(g, 'team'); if (sh) scale(sh, 'kill', [1.25, 1, .8, .65][p.diff]); if (pw) pw.p.every = Number(pw.p.every) + Math.max(0, p.diff - 1) * 2; if (tm) tm.p.plus = [0, 2, 4, 6][p.diff]
+  const vs = versus(g); if (vs && p.size) vs.p.size = p.size
   const hero = find(g, 'hero'); if (hero && p.hero && g.characters.some(c => c.id === p.hero)) hero.p.char = p.hero
   return g
 }

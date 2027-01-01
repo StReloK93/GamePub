@@ -23,7 +23,7 @@ import { stage } from './stage'
 const SHOT = { arrow: '#ffe2a0', cannon: '#ff8a3c', ice: '#9fe6ff', magic: '#c78bff' }
 const HC = new THREE.Color(), SCALE = .63, RAYS = 26
 interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; life: number; s: number; c: THREE.Color; g: number }
-const COL = { gold: '#ffd23c', hit: '#ffffff', boom: '#ff8a2e', die: '#8f1f1a', coin: '#d1a24c', build: '#e8f1ee', base: '#a5281c', chop: '#c79b72', pick: '#d1a24c', found: '#d8a94e', eat: '#e4574a', shoot: '', swing: '', wave: '', level: '#e0b45c', power: '#8fb0b8', boss: '#7a2f2a', dash: '', spin: '', heart: '#a5281c', ruin: '#8a7f70', xp: '#8fb0b8', loot: '#e8c063', buy: '#c4dd84', miss: '#dfe8ec', nova: '#a8dcf5', quake: '#c9a87c', heal: '#8fe08a', burn: '#ff9a3c', quest: '#e8c063', lamp: '#ffb43c', curse: '#a45cff' }
+const COL = { cast: '', gold: '#ffd23c', hit: '#ffffff', boom: '#ff8a2e', die: '#8f1f1a', coin: '#d1a24c', build: '#e8f1ee', base: '#a5281c', chop: '#c79b72', pick: '#d1a24c', found: '#d8a94e', eat: '#e4574a', shoot: '', swing: '', wave: '', level: '#e0b45c', power: '#8fb0b8', boss: '#7a2f2a', dash: '', spin: '', heart: '#a5281c', ruin: '#8a7f70', xp: '#8fb0b8', loot: '#e8c063', buy: '#c4dd84', miss: '#dfe8ec', nova: '#a8dcf5', quake: '#c9a87c', heal: '#8fe08a', burn: '#ff9a3c', quest: '#e8c063', lamp: '#ffb43c', curse: '#a45cff' }
 
 /** Raqamlar rasmi: uchib chiqadigan zarar sonlari shu bitta rasmdan chiziladi. */
 function digits() {
@@ -107,7 +107,7 @@ export class GameScene {
     const e = this.tower(this.sim.lanes!.cart), sink = u.dead > 0 ? u.dead * .35 : 0, h = 1 + Math.min(1, u.flash) * .9; e.body.color(e.body.put(u.x, u.y - sink + (u.act === 'walk' || u.act === 'run' ? Math.abs(Math.sin(u.t * 9)) * .02 : 0), u.z, u.rot, .95), HC.setRGB(h * (u.team ? 1.1 : .92), h * .94, h * (u.team ? .86 : 1.1)))
     if (u.dead >= 0) return; if (ST.rings) side(u.x, u.y + .045, u.z, .44, mine(u.team)); bar(u, e.m.height * .95 + .2, .7, u.hp < u.max)
   }
-  private stepT = 0
+  private stepT = 0; private casts: { id: number; t: number; T: number; c: string }[] = []
   /** Katak ustidagi belgi va minora masofasi. */
   select(cell: number, range: number, ok = true) {
     const on = cell >= 0; this.cursor.visible = on; this.ring.visible = on && range > 0; if (!on) return
@@ -167,6 +167,7 @@ export class GameScene {
         case 'spin': this.arcs.push({ x: f.x, y: f.y, z: f.z, r: 0, s: (f.s ?? 2) * 1.05, t: 0, full: true, c: '#d5dde0' }); this.waves.push({ x: f.x, y: f.y - .2, z: f.z, s: (f.s ?? 2) * 1.2, t: 0, c: '#8fb0b8' }); if (me) this.jolt(.06, .14); break
         case 'dash': this.burst(f.x, f.y, f.z, '#b8a88c', 8, 1.2, .1, 1, (f.r ?? 0) + Math.PI); break
         case 'level': case 'power': case 'boss': this.waves.push({ x: f.x, y: f.y, z: f.z, s: f.type === 'boss' ? 3 : 2.2, t: 0, c }); for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283; this.bits.push({ x: f.x + Math.cos(a) * .4, y: f.y, z: f.z + Math.sin(a) * .4, vx: Math.cos(a) * .5, vy: 2 + Math.random() * 1.6, vz: Math.sin(a) * .5, t: 0, life: .7 + Math.random() * .3, s: .07, c: new THREE.Color(c), g: 1.5 }) } if (f.type === 'boss') this.jolt(0, .25); break
+        case 'cast': { const own = f.team === this.me.side, k = own ? '#5fb4ff' : '#ff3526'; if (me) break; this.casts.push({ id: f.id!, t: 0, T: f.t || .01, c: k }); this.waves.push({ x: f.x, y: f.y, z: f.z, s: own ? 1.6 : 2.6, t: 0, c: k }); break }
         case 'curse': case 'lamp': this.waves.push({ x: f.x, y: f.y, z: f.z, s: 2.4, t: 0, c }); this.burst(f.x, f.y + .5, f.z, c, 18, 2.8, .08, 4); if (me) this.jolt(.05, .2); break
         case 'burn': this.burst(f.x, f.y, f.z, Math.random() < .5 ? c : '#ffd23c', 2, .7, .06, -2.5); break
         case 'miss': this.arcs.push({ x: f.x, y: f.y - .3, z: f.z, r: Math.random() * 6, s: .7, t: .2, full: true, c }); break
@@ -181,6 +182,11 @@ export class GameScene {
         case 'build': this.burst(f.x, f.y + .1, f.z, c, 12, 2, .09, 3); this.waves.push({ x: f.x, y: f.y, z: f.z, s: 1.1, t: 0, c: '#b8a88c' }); break
       }
     }
+    // Mahorat ishlatayotgan qahramon ostida doira to‘ladi, atrofidan uchqun ko‘tariladi
+    this.casts = this.casts.filter(q => (q.t += dt) < q.T + .5); for (const q of this.casts) { const u = s.units.find(e => e.id === q.id); if (!u || u.dead >= 0 || !s.shows(s.players[this.me.player]?.unit ?? null, this.me.side, u)) continue; const k = Math.min(1, q.t / q.T); this.dial(u.x, u.y, u.z, 1.05 - Math.max(0, q.t - q.T) * .9, k, q.c); if (Math.random() < dt * 60 && this.bits.length < this.max) { const a = Math.random() * 6.283; this.bits.push({ x: u.x + Math.cos(a) * .7, y: u.y + .1, z: u.z + Math.sin(a) * .7, vx: 0, vy: 2.2, vz: 0, t: 0, life: .5, s: .09, c: new THREE.Color(q.c), g: 0 }) } }
+    // Ko‘chish: qahramon turgan joyda ham, boradigan joyda ham doira to‘lib boradi, to‘lganda ko‘chadi
+    for (const p of s.players) if (p.recall > 0 && p.unit && p.unit.dead < 0 && s.lanes) { const u = p.unit, k = 1 - p.recall / 3, own = p.side === this.me.side, c = own ? '#3c9bff' : '#ff5a3c', spots = [u as { x: number; y: number; z: number }]; if (own) { const q = s.center(p.toFort >= 0 ? s.around(p.toFort, 2) : u.home); if (Math.hypot(q.x - u.x, q.z - u.z) > 2.5) spots.push(q) } else if (!s.shows(s.players[this.me.player]?.unit ?? null, this.me.side, u)) continue
+      for (const q of spots) { this.dial(q.x, q.y, q.z, 1.5, k, c); for (let i = 0; i < 2; i++) if (Math.random() < dt * (20 + k * 50) && this.bits.length < this.max) { const a = Math.random() * 6.283; this.bits.push({ x: q.x + Math.cos(a) * 1.25, y: q.y, z: q.z + Math.sin(a) * 1.25, vx: -Math.cos(a) * .6, vy: 1.6 + k * 2.4, vz: -Math.sin(a) * .6, t: 0, life: .8, s: .08, c: new THREE.Color(Math.random() < .3 ? '#ffffff' : c), g: 0 }) } } }
     this.marks = this.marks.filter(q => (q.t += dt) < .55)
     for (const q of this.marks) ring(q.x, q.y + .05, q.z, 1.25 * (1 - q.t / .6), HC.set(q.foe ? '#a5281c' : '#ffffff'))
     const last = this.trail.at(-1); if (last) ring(last.x, R.at(last.x, last.z) + .045, last.z, .42 + Math.sin(s.time * 6) * .05, HC.set('#ffffff'))

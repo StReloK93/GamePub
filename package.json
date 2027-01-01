@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource-variable/onest": "^6.0.2",
     "@fontsource-variable/outfit": "^6.0.0",
     "@lucide/vue": "^1.97.0",
     "@tailwindcss/vite": "^4.3.5",

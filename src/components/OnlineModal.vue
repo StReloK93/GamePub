@@ -17,7 +17,7 @@ const need = computed(() => s.issues.length > 0)
 async function copy(t: string) { try { await navigator.clipboard.writeText(t); s.say('Havola nusxalandi') } catch { s.say('Nusxalab bo‘lmadi, havolani qo‘lda ko‘chiring') } }
 </script>
 <template>
-  <UiModal title="Do‘stlar bilan o‘ynash" @close="s.online = false">
+  <UiModal title="Multiplayer" @close="s.online = false">
     <p v-if="!canOnline">Onlayn o‘yin dasturning kompyuterdagi nusxasida ishlaydi: <b class="font-medium">ishga-tushirish.bat</b> ni oching, shu tugmani bosing va xona oching. Shu Wi-Fi dagi telefonlar ko‘rsatilgan manzil orqali qo‘shiladi.</p>
     <div v-else-if="!net.role" class="flex flex-col gap-5">
       <label class="-order-2 block text-[15px]">Ismingiz<input v-model="s.data.settings.name" maxlength="20" placeholder="Masalan, Ali" class="mt-1 h-12 w-full slot px-3"></label>
@@ -31,7 +31,7 @@ async function copy(t: string) { try { await navigator.clipboard.writeText(t); s
       <ModePick v-if="net.role === 'host'" friends />
       <section><h3 class="mb-2 text-xl">O‘yinchilar</h3><ul class="space-y-1.5"><li v-for="p in net.peers" :key="p.id" class="flex h-11 items-center gap-2 slot px-3"><Crown v-if="!p.id" :size="18" aria-label="Xona egasi" /><span class="min-w-0 flex-1 truncate font-medium">{{ p.name }}<template v-if="p.id === net.me"> (siz)</template></span><span v-if="sides.length" class="text-[15px]">{{ sides[p.side] }}</span></li></ul></section>
       <section v-if="sides.length && net.mine"><h3 class="mb-2 text-xl">Tomoningiz</h3><div class="grid grid-cols-2 gap-2"><UiButton v-for="(t, i) in sides" :key="t" :on="net.mine.side === i" @click="net.choose(net.mine.char, i as 0 | 1)">{{ t }}</UiButton></div></section>
-      <section v-if="net.mine"><h3 class="mb-2 text-xl">Personajingiz</h3><div class="no-bar flex gap-2 overflow-x-auto"><button v-for="c in net.chars" :key="c.id" type="button" :aria-pressed="net.mine.char === c.id" class="w-20 shrink-0 rounded-xl pb-1.5 text-center text-[13px] leading-tight" :class="net.mine.char === c.id ? 'slot-on font-semibold' : 'slot'" @click="net.choose(c.id, net.mine.side)"><img v-if="characterThumb(c)" :src="characterThumb(c)" alt="" class="size-20 object-contain"><span v-else class="block size-20" />{{ c.name }}</button></div></section>
+      <section v-if="net.mine && net.chars.length"><h3 class="mb-2 text-xl">Personajingiz</h3><div class="no-bar flex gap-2 overflow-x-auto"><button v-for="c in net.chars" :key="c.id" type="button" :aria-pressed="net.mine.char === c.id" class="w-20 shrink-0 rounded-xl pb-1.5 text-center text-[13px] leading-tight" :class="net.mine.char === c.id ? 'slot-on font-semibold' : 'slot'" @click="net.choose(c.id, net.mine.side)"><img v-if="characterThumb(c)" :src="characterThumb(c)" alt="" class="size-20 object-contain"><span v-else class="block size-20" />{{ c.name }}</button></div></section>
       <div class="flex gap-2"><UiButton v-if="net.role === 'host'" kind="play" class="flex-1" :icon="Play" :disabled="need" @click="net.begin()">Boshlash</UiButton><p v-else class="flex-1 self-center text-soft">Xona egasi boshlashini kuting.</p><UiButton @click="net.leave()">Xonadan chiqish</UiButton></div>
     </div>
   </UiModal>

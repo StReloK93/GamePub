@@ -1,66 +1,55 @@
 <script lang="ts">
-import FullButton from '../components/FullButton.vue'
 import { ref as keep } from 'vue'
-const part = keep<'play' | 'edit'>('play')
+/** Bosh sahifa bo‘limi: o‘yindan qaytganda o‘z joyida turadi. */
+const page = keep<'home' | 'solo' | 'edit'>('home')
 </script>
 <script setup lang="ts">
-import { Copy, Gamepad2, Pencil, Play, Plus, Settings, Trash2, Users, Wrench } from '@lucide/vue'
-import { computed, ref, shallowRef } from 'vue'
+import { ChevronLeft, Copy, Play, Plus, Settings, Trash2, User, Users, Wrench } from '@lucide/vue'
+import { computed, ref } from 'vue'
+import FullButton from '../components/FullButton.vue'
 import GIcon from '../components/GIcon.vue'
 import UiButton from '../components/UiButton.vue'
 import UiModal from '../components/UiModal.vue'
-import { gameFrom, TEMPLATES, type Template } from '../domain/blocks'
-import { DIFFS } from '../domain/launch'
+import manzara from '../assets/manzara.webp'
+import { TEMPLATES } from '../domain/blocks'
+import { kindOf } from '../domain/launch'
 import type { Game } from '../domain/types'
-import { mapThumb } from '../engine/thumbs'
+import { LANG, LANGS, setLang } from '../lang'
 import { useStudio } from '../stores/studio'
-const s = useStudio(), kill = ref<Game | null>(null)
-defineEmits<{ settings: [] }>()
-const thumb = (g: Game, big = false) => mapThumb(g.map, new Map(g.assets.map(a => [a.id, a])), s.baseLook(g), big)
-const news = computed(() => s.data.games.filter(g => !g.old)), olds = computed(() => s.data.games.filter(g => g.old)), groups = computed(() => [{ name: '', games: part.value === 'play' ? news.value.filter(g => g.id !== s.game.id) : news.value }, { name: 'Eski kartalaringiz', games: olds.value.filter(g => part.value === 'edit' || g.id !== s.game.id) }].filter(g => g.games.length))
-/** Shu kartadagi eng yaxshi natija: eng qiyin yutilgan daraja. */
-const best = (g: Game) => Object.entries(s.data.records ?? {}).filter(([k, r]) => k.startsWith(g.id + '/') && r.stars).map(([, r]) => r).sort((a, b) => (b.diff ?? 0) - (a.diff ?? 0) || b.stars - a.stars)[0]
+// Ro‘yxatda faqat nomi va turi: xarita "O‘ynash" bosilgandan keyin yuklanadi, shuning uchun sahifa darrov ochiladi
+const s = useStudio(), kill = ref<Game | null>(null), adding = ref(false); defineEmits<{ settings: [] }>()
+const groups = computed(() => [{ name: '', games: s.data.games.filter(g => !g.old).sort((a, b) => +(kindOf(b) === LANES) - +(kindOf(a) === LANES)) }, { name: 'Eski kartalaringiz', games: s.data.games.filter(g => g.old) }].filter(g => g.games.length))
+const LANES: string = 'Uch yo‘l jangi', stars = (g: Game) => Math.max(0, ...Object.entries(s.data.records ?? {}).filter(([k]) => k.startsWith(g.id + '/')).map(([, r]) => r.stars))
 const start = (g: Game) => { s.data.current = g.id; s.ask() }
-// Yangi karta oynasi: har tur o‘z xaritasi rasmi bilan
-const adding = ref(false), kinds = shallowRef<{ t: Template; g: Game }[]>([])
-function choose() { kinds.value = kinds.value.length ? kinds.value : TEMPLATES.map(t => ({ t, g: gameFrom(t, s.data) })); adding.value = true }
 </script>
 <template>
-  <div class="bar h-full overflow-y-auto">
-    <header class="sticky top-0 z-10 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-rim board px-3 py-2.5 lg:px-8 short:py-1.5">
-      <h1 class="mr-auto text-[22px] leading-none lg:text-[28px] short:text-[19px]">O‘yin ustaxonasi</h1>
-      <div role="tablist" aria-label="Bo‘lim" class="flex gap-1 rounded-2xl bg-edge/60 p-1 max-sm:order-last max-sm:w-full">
-        <button v-for="t in ([{ id: 'play', name: 'O‘ynash', icon: Gamepad2 }, { id: 'edit', name: 'Redaktor', icon: Wrench }] as const)" :key="t.id" role="tab" type="button" :aria-selected="part === t.id" class="display flex h-11 flex-1 items-center justify-center gap-2 rounded-xl px-5 text-[17px] short:h-9" :class="part === t.id ? 'bg-pick text-ink' : 'text-soft hover:bg-well-2'" @click="part = t.id"><component :is="t.icon" :size="20" aria-hidden="true" />{{ t.name }}</button>
-      </div>
-      <div class="flex gap-2"><UiButton v-if="part === 'play'" :icon="Users" label="Do‘stlar bilan" @click="s.online = true"><span class="max-lg:hidden">Do‘stlar bilan</span></UiButton><FullButton /><UiButton :icon="Settings" label="Sozlamalar" @click="$emit('settings')" /></div>
+  <div class="relative flex h-full flex-col overflow-hidden">
+    <img :src="manzara" alt="" class="absolute inset-0 size-full object-cover object-[62%_center] transition-opacity duration-300" :class="page !== 'home' && 'opacity-20'"><div class="absolute inset-0 bg-linear-to-t from-edge via-edge/25 to-edge/45 sm:bg-linear-to-r sm:from-edge sm:via-edge/55 sm:to-edge/10" />
+    <header class="relative flex items-center gap-2 px-3 py-3 lg:px-6 short:py-2">
+      <template v-if="page !== 'home'"><UiButton small :icon="ChevronLeft" label="Bosh sahifa" @click="page = 'home'" /><h1 class="mr-auto truncate text-[22px] leading-none lg:text-[26px]">{{ page === 'solo' ? 'Yakka o‘yin' : 'Redaktor' }}</h1></template><span v-else class="mr-auto" />
+      <div v-if="page === 'home'" class="flex rounded-xl bg-edge/60 p-0.75" role="group" aria-label="Til"><button v-for="l in LANGS" :key="l.id" type="button" :lang="l.id" :title="l.name" :aria-label="l.name" :aria-pressed="LANG === l.id" class="h-8 w-9.5 rounded-[9px] text-[13px] font-semibold uppercase" :class="LANG === l.id ? 'bg-pick text-ink' : 'text-soft hover:text-pale'" @click="setLang(l.id)">{{ l.id }}</button></div>
+      <FullButton small /><UiButton small :icon="Settings" label="Sozlamalar" @click="$emit('settings')" />
     </header>
-    <div class="mx-auto max-w-7xl space-y-6 p-3 pb-8 lg:p-8">
-      <section v-if="part === 'play'" class="slot grid overflow-hidden sm:grid-cols-[1.5fr_1fr]">
-        <button type="button" class="block" :aria-label="`${s.game.name}: boshlash`" @click="start(s.game)"><span class="sahna block aspect-3/2 bg-well short:aspect-2/1 sm:h-full"><img v-if="thumb(s.game, true)" :src="thumb(s.game, true)" alt="" class="size-full object-cover"></span></button>
-        <div class="flex flex-col justify-center gap-3 p-4 lg:p-8 short:gap-2 short:p-4">
-          <h2 class="text-[30px] leading-none lg:text-[42px] short:text-[24px]">{{ s.game.name }}</h2><p v-if="s.game.text" class="text-[16px] leading-snug text-soft lg:text-[18px] short:text-[14px]">{{ s.game.text }}</p>
-          <p v-if="best(s.game)" class="flex items-center gap-1 text-[15px]"><GIcon v-for="i in 3" :key="i" i="star" :size="22" :class="i > best(s.game)!.stars && 'brightness-0 opacity-45'" /><span class="ml-1.5 text-soft">{{ DIFFS[best(s.game)!.diff ?? 1].name }} darajada</span></p>
-          <UiButton kind="play" big class="mt-1 self-start max-sm:w-full" :icon="Play" @click="start(s.game)">O‘ynash</UiButton>
-        </div>
-      </section>
-      <p v-else class="text-[16px] text-soft">Kartani tanlang: xaritasi, binolari, personajlari va qoidalari faqat o‘sha kartada o‘zgaradi.</p>
-      <section v-for="(q, qi) in groups" :key="q.name">
-        <h2 v-if="q.name || part === 'play'" class="mb-3 text-[22px]">{{ q.name || 'Boshqa kartalar' }}</h2>
-        <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 lg:gap-4">
-          <li v-if="part === 'edit' && !qi"><button type="button" class="gbtn flex size-full min-h-40 flex-col items-center justify-center gap-1.5 text-[18px]" @click="choose"><Plus :size="38" :stroke-width="2" aria-hidden="true" />Yangi karta</button></li>
-          <li v-for="g in q.games" :key="g.id" class="slot flex flex-col overflow-hidden">
-            <button type="button" :data-game="g.id" class="flex flex-1 flex-col text-left hover:bg-well-2" @click="part === 'play' ? start(g) : s.edit(g.id)">
-              <span class="sahna block aspect-3/2 w-full bg-well"><img v-if="thumb(g)" :src="thumb(g)" alt="" loading="lazy" class="size-full object-cover"></span>
-              <span class="block flex-1 px-3 py-2.5"><b class="display block text-[18px] leading-tight">{{ g.name }}</b><span class="mt-1 text-[14px] leading-snug text-soft" :class="part === 'play' ? 'line-clamp-2' : 'block'">{{ part === 'play' ? g.text : `${g.map.w}×${g.map.h} katak` }}</span><span v-if="part === 'play' && best(g)" class="mt-1.5 flex gap-0.5"><GIcon v-for="i in 3" :key="i" i="star" :size="18" :class="i > best(g)!.stars && 'brightness-0 opacity-45'" /></span></span>
-            </button>
-            <div v-if="part === 'edit'" class="flex gap-1.5 px-2.5 pb-2.5"><UiButton small class="min-w-0 flex-1" :icon="Pencil" @click="s.edit(g.id)"><span class="truncate max-sm:sr-only">Tahrirlash</span></UiButton><UiButton small :icon="Copy" :label="`${g.name}: nusxa olish`" @click="s.copyGame(g)" /><UiButton small :icon="Trash2" :label="`${g.name}: o‘chirish`" @click="kill = g" /></div>
-          </li>
-        </ul>
-      </section>
-    </div>
-    <UiModal v-if="adding" title="Qanday karta yasaymiz?" wide @close="adding = false">
-      <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3"><button v-for="k in kinds" :key="k.t.id" type="button" class="slot flex flex-col overflow-hidden text-left hover:bg-well-2" @click="s.newGame(k.t)"><span class="sahna block aspect-3/2 w-full"><img v-if="thumb(k.g)" :src="thumb(k.g)" alt="" class="size-full object-cover"></span><span class="block px-3 py-2.5"><b class="display block text-[19px] leading-tight">{{ k.t.name }}</b><span class="mt-1 block text-[14px] leading-snug text-soft">{{ k.t.text }}</span></span></button></div>
-    </UiModal>
+
+    <main v-if="page === 'home'" class="relative flex min-h-0 flex-1 flex-col justify-end px-5 pb-10 sm:items-start sm:justify-center sm:px-[9vw] sm:pb-[8vh] short:pb-4">
+      <h1 class="mb-7 text-[44px] leading-[.95] font-semibold text-balance lg:mb-10 lg:text-[76px] short:mb-4 short:text-[36px]">O‘yin ustaxonasi</h1>
+      <nav aria-label="Bosh menyu" class="flex w-full flex-col gap-2.5 sm:w-80">
+        <button type="button" class="menyu bg-sun! text-ink!" @click="page = 'solo'"><User :size="24" aria-hidden="true" />Yakka o‘yin</button>
+        <button type="button" class="menyu" @click="s.online = true"><Users :size="24" aria-hidden="true" />Multiplayer</button>
+        <button type="button" class="mt-1 flex h-11 items-center gap-2 self-start px-1 text-[16px] text-soft hover:text-pale" @click="page = 'edit'"><Wrench :size="18" aria-hidden="true" />Redaktor</button>
+      </nav>
+    </main>
+
+    <main v-else class="bar relative min-h-0 flex-1 overflow-y-auto px-3 pb-8 lg:px-6"><div class="mx-auto max-w-5xl">
+      <UiButton v-if="page === 'edit'" class="mb-3" :icon="Plus" @click="adding = true">Yangi karta</UiButton>
+      <section v-for="q in groups" :key="q.name" class="mb-5"><h2 v-if="q.name" class="mb-2 text-[17px] text-soft">{{ q.name }}</h2>
+        <ul class="grid gap-1.5 sm:grid-cols-2 lg:gap-2"><li v-for="g in q.games" :key="g.id" class="flex items-center overflow-hidden rounded-2xl bg-[rgb(26_35_30/.9)]">
+          <button type="button" :data-game="g.id" class="flex min-h-15 min-w-0 flex-1 items-center gap-3 px-4 py-2 text-left hover:bg-well-2" @click="page === 'solo' ? start(g) : s.edit(g.id)"><span class="min-w-0 flex-1"><b class="block truncate text-[18px] leading-tight">{{ g.name }}</b><span class="block truncate text-[14px] leading-snug text-soft">{{ kindOf(g) }}</span></span>
+            <template v-if="page === 'solo'"><span v-if="stars(g)" class="flex gap-0.5" role="img" :aria-label="`${stars(g)} yulduz`"><GIcon v-for="i in 3" :key="i" i="star" :size="15" :class="i > stars(g) && 'opacity-30 brightness-0'" /></span><Play :size="20" class="shrink-0 text-sun" aria-hidden="true" /></template></button>
+          <div v-if="page === 'edit'" class="flex gap-1 pr-2"><UiButton small :icon="Copy" :label="`${g.name}: nusxa olish`" @click="s.copyGame(g)" /><UiButton small :icon="Trash2" :label="`${g.name}: o‘chirish`" @click="kill = g" /></div></li></ul></section>
+    </div></main>
+
+    <UiModal v-if="adding" title="Qanday karta yasaymiz?" wide @close="adding = false"><div class="grid gap-1.5 sm:grid-cols-2"><button v-for="t in TEMPLATES" :key="t.id" type="button" class="slot px-4 py-2.5 text-left hover:bg-well-2" @click="s.newGame(t)"><b class="block text-[17px] leading-tight">{{ t.name }}</b><span class="mt-0.5 block text-[14px] leading-snug text-soft">{{ t.text }}</span></button></div></UiModal>
     <UiModal v-if="kill" title="Karta o‘chirilsinmi?" @close="kill = null"><p>“{{ kill.name }}” xaritasi, binolari, personajlari va qoidalari bilan butunlay o‘chadi. Boshqa kartalarga ta’sir qilmaydi.</p><div class="mt-5 flex gap-2"><UiButton kind="danger" class="flex-1" @click="s.removeGame(kill.id); kill = null">O‘chirish</UiButton><UiButton class="flex-1" @click="kill = null">Qoldirish</UiButton></div></UiModal>
   </div>
 </template>

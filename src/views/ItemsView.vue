@@ -7,7 +7,7 @@ import UiButton from '../components/UiButton.vue'
 import UiModal from '../components/UiModal.vue'
 import UiSlider from '../components/UiSlider.vue'
 import { find } from '../domain/blocks'
-import { type ActId, ACTS, fullPrice, GROUPS, ISTATS, itemMap, STAT_IDS, statText, tier, type ItemDef, type IStat, USES } from '../domain/items'
+import { type ActId, ACTS, type PropId, PROPS, fullPrice, GROUPS, ISTATS, itemMap, STAT_IDS, statText, tier, type ItemDef, type IStat, USES } from '../domain/items'
 import { firstMode, modesOf } from '../domain/launch'
 import { clone, uid } from '../domain/util'
 import { ITEM_ICONS, itemPicture } from '../engine/pictures'
@@ -38,6 +38,7 @@ function remove() {
       <div><h3 class="mb-2 text-xl">Nimadan yasaladi</h3><div class="flex flex-wrap gap-2"><button v-for="(f, i) in d.from" :key="i" type="button" class="slot flex min-h-12 items-center gap-1.5 pr-2.5 pl-1.5 text-[15px] hover:bg-well-2" :aria-label="`${lib.get(f)?.name}, olib tashlash`" @click="d.from.splice(i, 1)"><img :src="itemPicture(lib.get(f)?.icon ?? '')" alt="" class="size-10 object-contain">{{ lib.get(f)?.name }}<X :size="16" /></button><UiButton v-if="d.from.length < 4" :icon="Plus" @click="adding = true">Qism qo‘shish</UiButton></div></div>
       <p v-if="d.use" class="text-[15px]">Sarflanadi: {{ USES[d.use].text }}.</p>
       <label v-else-if="shop3" class="block"><span class="mb-1.5 block text-xl">Bosilganda</span><select class="field h-12 w-full px-3 text-[16px]" :value="d.act ?? ''" @change="e => { const v = (e.target as HTMLSelectElement).value as ActId | ''; if (v) d!.act = v; else delete d!.act }"><option value="">Hech narsa, doim ishlaydi</option><option v-for="(a, k) in ACTS" :key="k" :value="k">{{ a.name }}</option></select><span v-if="d.act" class="mt-1 block text-[14px] text-soft">{{ ACTS[d.act].text }}</span></label>
+      <label v-if="shop3 && !d.use" class="block"><span class="mb-1.5 block text-xl">O‘zi ishlaydigan xususiyati</span><select class="field h-12 w-full px-3 text-[16px]" :value="d.prop ?? ''" @change="e => { const v = (e.target as HTMLSelectElement).value as PropId | ''; if (v) d!.prop = v; else delete d!.prop }"><option value="">Yo‘q</option><option v-for="(a, k) in PROPS" :key="k" :value="k">{{ a.name }}</option></select><span v-if="d.prop" class="mt-1 block text-[14px] text-soft">{{ PROPS[d.prop].text }}</span></label>
       <label v-if="shop3" class="block"><span class="mb-1.5 block text-xl">Do‘kon guruhi</span><select v-model="d.group" class="field h-12 w-full px-3 text-[16px]"><option :value="undefined">Boshqa</option><option v-for="(t, k) in GROUPS" :key="k" :value="k">{{ t }}</option></select></label>
       <p v-if="shop3" class="text-[14px] text-soft">Narxlar "Asl" jang uchun. "Tez" jangda yarmi olinadi.</p>
       <div v-if="!d.use" class="space-y-3"><h3 class="text-xl">Nima beradi</h3><div v-for="k in stats" :key="k" class="flex items-end gap-2"><UiSlider v-model="d.stats[k]!" class="flex-1" :label="ISTATS[k].name" :max="ISTATS[k].max" :step="ISTATS[k].step" :unit="ISTATS[k].unit" /><UiButton small :icon="X" :label="`${ISTATS[k].name}ni olib tashlash`" @click="delete d.stats[k]" /></div>
