@@ -37,7 +37,7 @@ const KIT: Record<Theme, { main: Ground; soil: Ground; tall: string[]; low: stri
 type P2 = [number, number]
 
 class Draft {
-  m: GameMap; /** 1 ochiq, 2 ochiq va bezaksiz qoladi */ open: Uint8Array; r: Rng; kit: (typeof KIT)[Theme]; private ids: Set<string>; must: number[] = []; trees = .5
+  m: GameMap; /** 1 ochiq, 2 ochiq va bezaksiz qoladi */ open: Uint8Array; r: Rng; kit: (typeof KIT)[Theme]; private ids: Set<string>; must: number[] = []; /** Uch yo‘l qo‘rg‘onining cheti */ brim: number[] = []; rim: string | null = null; trees = .5
   constructor(public w: number, public h: number, theme: Theme, public seed: number, assets: AssetDef[], public W0: number, public H0: number) {
     this.kit = KIT[theme]; this.m = emptyMap(w, h, this.kit.main); this.open = new Uint8Array(w * h); this.r = rng(seed); this.ids = new Set(assets.map(a => a.id))
   }
@@ -225,13 +225,21 @@ const DRAW: Record<PlanId, (d: Draft) => void> = {
     // Qo‘rg‘on: baland maydon, devor bilan o‘ralgan, uchta darvozasi bor
     const [bx, bz] = [d.X(18), d.Z(45)], cut = bx - bz - Math.round(5 * d.k), inn = (x: number, z: number) => x < bx && z > bz && x - z < cut, gate = (x: number, z: number) => Math.abs(x - d.X(7)) <= 2.4 && z < bz + 3 || Math.abs(z - d.Z(56)) <= 2.4 && x > bx - 3 || Math.abs(x + z - d.X(7) - d.Z(56)) <= 3.4 && x - z >= cut - 3 && x > d.X(10)
     for (let i = 0; i < N; i++) m.level[i] = 1; for (const i of wet) m.level[i] = 0
-    d.each(1, bz, bx, h - 2, (i, x, z) => { if (!inn(x, z)) { if (x - z < cut + 2 && !d.open[i]) m.level[i] = 1; return } m.level[i] = 2; const rim = !inn(x + 1, z) || !inn(x, z - 1) || !inn(x + 1, z - 1); if (rim && !gate(x, z)) { d.open[i] = 2; m.ground[i] = 5; m.items[i] = 'devor' } else { d.open[i] = 2; if (m.ground[i] !== PATH || (d.k <= 1.2 && x < bx - 3 && z > bz + 3)) m.ground[i] = 5 } })
-    const put = (x: number, z: number, id: string) => { const i = d.at(x, z); d.m.items[i] = null; d.mark(i, id) }
-    for (const [x, z, id] of [[2, 47.4, 'lamp'], [2, 49.6, 'house'], [2, 52, 'hovli'], [2, 54.4, 'temirchi'], [2.2, 61, 'mill'], [5, 61, 'bozor'], [7.6, 61, 'otov'], [10.4, 61, 'hovli'], [13, 61, 'house'], [15.6, 61, 'mexmonxona'], [16.6, 51.8, 'house'], [11.4, 47.2, 'hovli'], [13.6, 59, 'lamp'], [4, 52.6, 'quduq'], [9.4, 59.6, 'bochka'], [3.8, 50.6, 'otov'], [11.2, 57.6, 'bozor'], [14.8, 51, 'hovli'], [12.2, 50, 'lamp'], [7.4, 50.8, 'quduq'], [15.4, 53, 'bochka']] as const) put(x, z, id)
-    // Katta qo‘rg‘onda yo‘llar orasiga bog‘lar va mahallalar tushadi, hovli bo‘sh maydon bo‘lib qolmaydi
+    // Qo‘rg‘on ichida yo‘l yo‘q: yaxlit maysazor, chetini qalin daraxt o‘raydi (qizil tomonda shu kataklar qora devorga aylanadi, pastda)
+    d.each(1, bz, bx, h - 2, (i, x, z) => {
+      if (!inn(x, z)) { if (x - z < cut + 2 && !d.open[i]) m.level[i] = 1; return }
+      m.level[i] = 2; d.open[i] = 2; m.ground[i] = kit.main; const rim = !inn(x + 1, z) || !inn(x, z - 1) || !inn(x + 1, z - 1); if (rim && !gate(x, z)) m.items[i] = d.rim = kit.tall[0]; if (rim) d.brim.push(i)
+    })
+    const put = (x: number, z: number, id: string) => { const i = d.at(x, z); if (d.open[i] !== 2) return; d.m.items[i] = null; d.mark(i, id) }, pave = (x: number, z: number, R: number) => d.room(x, z, R, R, { rough: .12, fn: i => { if (d.open[i] === 2 && !m.items[i]) m.ground[i] = 5 } }), pond = (x: number, z: number, a: number, b: number) => d.room(x, z, a, b, { rough: .3, fn: (i, q) => { if (d.open[i] !== 2 || m.items[i]) return; if (q < .72) { m.ground[i] = WATER; d.open[i] = 0 } else m.ground[i] = 3 } })
+    // Yurak atrofi va buloq yoni tosh bilan yotqizilgan, ikki ko‘l, yo‘laklar orasidagi cho‘ntaklarda bog‘ va uylar
+    pave(8.2, 54.6, 2.5); pave(4.6, 58, 1.7); pond(2.9, 50.4, 1.3, 2); pond(13.4, 60.4, 2.2, 1.15)
+    for (const [x, z, id] of [
+      [10.4, 52.2, 'tosh-chiroq'], [5.8, 53, 'tosh-chiroq'], [10, 57, 'tosh-chiroq'], [3, 56, 'tosh-chiroq'], [6.6, 60, 'tosh-chiroq'], [9.8, 46.6, 'tosh-chiroq'], [4, 46.6, 'tosh-chiroq'], [16.6, 53.2, 'tosh-chiroq'], [16.6, 59, 'tosh-chiroq'], [12, 47.6, 'tosh-chiroq'], [15.4, 51, 'tosh-chiroq'],
+      [11.4, 46.4, 'elf-uy'], [2, 54.4, 'elf-uy'], [2, 47, 'elf-uy'], [8.8, 61.2, 'elf-uy'], [17, 61.2, 'elf-uy'], [17, 51.8, 'elf-uy'], [2.4, 61.4, 'ravoq'], [10.9, 49, 'ravoq'], [14.4, 53.2, 'ravoq'],
+      [12.4, 49.2, 'oak'], [10.8, 47.8, 'berry'], [13, 46.6, 'oak'], [12, 50.6, 'berry'], [15.8, 52.6, 'oak'], [13.4, 51.8, 'berry'], [3.6, 48, 'oak'], [2, 48.4, 'berry'], [4.4, 49.4, 'berry'], [2, 52.6, 'oak'], [3.8, 52.6, 'berry'], [2, 45.8, 'oak'], [3.4, 53.8, 'oak'], [6.8, 61.4, 'oak'], [10.8, 61.4, 'oak'], [10.6, 59.8, 'berry'], [15.8, 61.4, 'oak'], [15.8, 59.6, 'berry'], [4.8, 61.4, 'berry'], [1.8, 59.4, 'oak'], [11.8, 58.8, 'crystal'], [3.8, 51.4, 'crystal'], [12.4, 53.4, 'crystal']] as const) put(x, z, id)
+    // Ko‘llar, uylar va burchaklar yonidagi daraxtzorlar
+    for (const [x, z, n] of [[1.5, 49.6, 3], [4.7, 50.6, 4], [1.5, 56.4, 3], [1.7, 61, 5], [7.6, 61.2, 3], [11.5, 61, 5], [16.3, 59.8, 4], [17, 54.2, 3], [13.8, 50.2, 5], [11.6, 47.2, 3], [3.2, 45.8, 3], [9.8, 50.2, 3]] as const) for (const [k, [a, b]] of ([[0, 0], [.64, .1], [.1, .64], [-.6, .3], [.7, .74]] as const).entries()) if (k < n) put(x + a, z + b, k === 2 ? 'berry' : 'oak')
     if (d.k > 1.2) {
-      for (const [x, z, R] of [[11.6, 48.6, 1.9], [3.4, 46.6, 1.1], [15.6, 52.4, 1.9], [16.6, 60.6, 1.1], [10.2, 51.4, 1], [12.6, 53.8, 1], [3.4, 50.6, 1.5], [3.2, 54, 1.1], [8.6, 60.4, 1.2], [13.4, 60.2, 1.5], [6.4, 61, 1]]) d.room(x, z, R, R, { rough: .5, fn: i => { if (d.open[i] && m.ground[i] === 5 && !m.items[i]) m.ground[i] = kit.main } })
-      for (const [x, z, id] of [[10.4, 47.4, 'oak'], [12.8, 49, 'oak'], [10.6, 49.4, 'berry'], [13, 47.6, 'house'], [11.6, 45.9, 'mexmonxona'], [16.8, 50.4, 'oak'], [14.6, 52.2, 'berry'], [16.6, 53.6, 'oak'], [17, 52.6, 'temirchi'], [9.6, 52.2, 'oak'], [12.2, 54.2, 'oak'], [3.4, 46.2, 'oak'], [4.6, 47, 'berry'], [17, 60.2, 'oak'], [16.2, 61.2, 'berry'], [4.6, 49.4, 'bochka'], [4.4, 54.6, 'lamp'], [8.8, 59, 'lamp'], [9.2, 46.4, 'lamp'], [16.9, 54.6, 'lamp'], [4.2, 51.6, 'box'], [11.8, 60.2, 'box'], [6, 60, 'bochka'], [14.2, 60, 'quduq'], [2, 46, 'otov'], [17.2, 61.4, 'otov'], [3.4, 49.2, 'house'], [3.8, 51.6, 'oak'], [2, 50.8, 'oak'], [4.2, 50.4, 'berry'], [3.2, 53.4, 'hovli'], [4, 54, 'oak'], [2, 55.4, 'oak'], [3.2, 47.8, 'mexmonxona'], [8.8, 60.2, 'oak'], [9.2, 61.4, 'house'], [7.6, 60, 'berry'], [12.2, 60.4, 'oak'], [14.2, 61.2, 'oak'], [13.6, 59.4, 'temirchi'], [14.6, 60.6, 'berry'], [11.4, 61.2, 'hovli'], [6.4, 61.6, 'oak'], [13.6, 50.2, 'house'], [14.4, 54, 'mexmonxona']] as const) put(x, z, id)
       // O‘rmondagi belgilar: har so‘qmoqning esda qoladigan joyi bor
       for (const [x, z, id] of [[15, 31.6, 'kul-tosh'], [19.6, 26.4, 'ravoq'], [12, 35, 'ruin'], [22.8, 32.6, 'ruin'], [22.6, 43, 'ravoq'], [28.4, 48.2, 'ruin'], [36.6, 43, 'ravoq'], [41, 50, 'kul-tosh'], [46.4, 51, 'ruin'], [26.6, 53, 'lamp'], [35, 53.4, 'lamp']] as const) { const i = d.at(x, z); if (d.open[i] && m.ground[i] !== PATH) { m.items[i] = null; d.mark(i, id) } }
     }
@@ -240,7 +248,7 @@ const DRAW: Record<PlanId, (d: Draft) => void> = {
     m.spawn = d.at(4.6, 58); d.reserve(m.spawn, 1.6)
     // Ikkinchi yarmi birinchisining aylantirilgani: ikki tomon uchun imkoniyat teng. Boshliq daryoning o‘ng pastida, ikkalasiga bir xil uzoq
     const turn = <T>(a: { [i: number]: T }) => { for (let i = 0; i < N; i++) { const x = i % w, z = (i / w) | 0, q = redSide(m, x + .5, z + .5); if (q > .001 || (Math.abs(q) <= .001 && x * 2 >= w)) a[i] = a[N - 1 - i] } }
-    turn(m.ground); turn(m.level); turn(m.items); turn(d.open); const C = camps.map(p => d.at(p[0], p[1])); m.start = N - 1 - m.spawn; m.base = m.start; m.camps = [...C, ...C.map(c => N - 1 - c)]; m.sizes = [...camps, ...camps].map(p => p[2]); m.pit = d.at(47.4, 41.4); m.runes = [d.at(20, rz(20)), d.at(43, rz(43))]
+    turn(m.ground); turn(m.level); turn(m.items); turn(d.open); d.brim = d.brim.map(i => N - 1 - i); const C = camps.map(p => d.at(p[0], p[1])); m.start = N - 1 - m.spawn; m.base = m.start; m.camps = [...C, ...C.map(c => N - 1 - c)]; m.sizes = [...camps, ...camps].map(p => p[2]); m.pit = d.at(47.4, 41.4); m.runes = [d.at(20, rz(20)), d.at(43, rz(43))]
     for (const c of [m.pit, ...m.runes]) d.reserve(c, 1.6); d.each(d.X(47.4) - 2, d.Z(41.4) - 2, d.X(47.4) + 2, d.Z(41.4) + 2, i => { if (m.ground[i] !== PATH) m.ground[i] = 5 }); for (const [x, z] of [[45, 39], [50, 39.6]]) d.mark(d.at(x, z), 'ruin')
     m.lanes = [[d.at(7, 31.5), d.at(7.6, 7.6), d.at(31.5, 7)], [[9, 54], [12.5, 50.5], [16, 47], [22.7, 40.3], [31.5, 31.5], [40.3, 22.7], [47, 16], [50.5, 12.5], [54, 9]].map(p => d.at(p[0], p[1])), [d.at(31.5, 56), d.at(55.4, 55.4), d.at(56, 31.5)]]; d.must.push(...m.lanes.flat(), ...m.camps, m.pit, ...m.runes)
   },
@@ -331,6 +339,13 @@ function flip(m: GameMap, fx: boolean, fz: boolean): GameMap {
 }
 /** Qizil tomonning yeri va daraxtlari boshqa: qaysi yarmida ekaningiz bir qarashda bilinadi. */
 function dusk(m: GameMap, theme: Theme) { if (theme !== 'forest') return; m.autumn = true; for (let i = 0; i < m.w * m.h; i++) { const x = i % m.w, z = (i / m.w) | 0; if (redSide(m, x + .5, z + .5) <= .04) continue; if (m.items[i] === 'oak') m.items[i] = 'kuzgi'; else if (m.items[i] === 'berry') m.items[i] = 'kul-tosh' } }
+/** Qora qal’a: qizil tomonning qo‘rg‘oni ko‘k tomonnikining aksi, lekin daraxt o‘rnida qora devor, ko‘l o‘rnida tik qoyalar, yeri kul va cho‘g‘. To‘siqlar joyi bir xil, imkoniyat teng. */
+function keep(d: Draft) {
+  const { m, w, h } = d, N = w * h, ring = new Set(d.brim), has = (id: string) => d.has(id), base = (i: number) => { const q = N - 1 - i, x = q % w, z = (q / w) | 0; return m.level[i] === 2 && x <= d.X(18) && z >= d.Z(45) }
+  const TO: Record<string, string> = { 'elf-uy': 'qora-uy', 'tosh-chiroq': 'fire', ravoq: 'qora-xaroba', berry: 'qizil-tosh', 'kul-tosh': 'qizil-tosh', oak: 'qora-qoya', kuzgi: 'qora-qoya', crystal: 'tonka' }
+  for (let i = 0; i < N; i++) if (base(i)) { const id = m.items[i]; if (m.ground[i] === WATER) { m.ground[i] = 5; m.items[i] = has('qora-qoya') ? 'qora-qoya' : 'rock'; continue } m.ground[i] = 5; if (!id) continue; const to = ring.has(i) ? (has('qora-devor') ? 'qora-devor' : 'devor') : TO[id]; if (to && has(to)) m.items[i] = to }
+  m.evil = true
+}
 export function generateMap(o: GenOptions, assets: AssetDef[], tries = 0): GameMap {
   const plan = PLANS.find(p => p.id === (o.plan ?? (o.path ? 'ilon' : 'maydon')))!, d = new Draft(o.w, o.h, o.theme, o.seed, assets, ...(plan.grid ?? plan.size))
   const small = !!plan.path && (o.w < plan.size[0] * .72 || o.h < plan.size[1] * .72)
@@ -339,5 +354,5 @@ export function generateMap(o: GenOptions, assets: AssetDef[], tries = 0): GameM
   if (plan.path) { d.m.spawn = near(d, d.m.base); d.m.items[d.m.spawn] = null; d.open[d.m.spawn] = 2 }
   // Juda kichik kartada reja sig‘may qolsa, yer tekislanadi: yo‘l har qanday holatda ochiq chiqadi
   if (tries > 2) d.m.level.fill(0)
-  const m = d.finish(); if (plan.id === 'uchyol') dusk(m, o.theme); return route(m).ok || tries > 5 ? flip(m, plan.id !== 'jang' && plan.id !== 'uchyol' && hash(o.seed) > .5, false) : generateMap({ ...o, seed: o.seed + 9973 }, assets, tries + 1)
+  const m = d.finish(); if (plan.id === 'uchyol') { dusk(m, o.theme); keep(d) } return route(m).ok || tries > 5 ? flip(m, plan.id !== 'jang' && plan.id !== 'uchyol' && hash(o.seed) > .5, false) : generateMap({ ...o, seed: o.seed + 9973 }, assets, tries + 1)
 }

@@ -34,7 +34,7 @@ export function wallMesh(m: GameMap, assets: Map<string, AssetDef>, lit: boolean
       quad(p(u0, e, L), p(u1, e, L), p(u1, e, H), p(u0, e, H), n, cap, .74 * v * G); quad(p(u0, 0, L), p(u1, 0, L), p(u1, e, L), p(u0, e, L), [0, -1, 0], wall, .3)
       // G‘isht qatorlari: choklar siljib turadi
       const y0 = y - .15, R = 4; for (let j = 0; j < R; j++) { const h0 = j ? y + (L - y) * j / R : y0, h1 = y + (L - y) * (j + 1) / R, o = j % 2 ? .25 : 0; for (const [g0, g1] of j % 2 ? [[0, .25], [.25, .75], [.75, 1]] : [[0, .5], [.5, 1]]) { const k = (.78 + hash(i * 3 + s * 7 + j * 13 + (g0 + o) * 31) * (br ? .16 : .34)) * (j ? 1 : .8) * G; quad(p(g0, 0, h0), p(g1, 0, h0), p(g1, 0, h1), p(g0, 0, h1), n, wall, j ? k : k * .62, k) } }
-      if (lit && (a > 0 || b > 0) && hash(i * 1.7 + s) < .16 && !torches.some(q => Math.hypot(q.x - x, q.z - z) < 4)) { const c = p(.5, .12, L - .08); torches.push({ x: c[0], y: c[1], z: c[2], c: d.colors.accent }) }
+      if ((lit || d.id === 'qora-devor') && (a > 0 || b > 0) && hash(i * 1.7 + s) < .16 && !torches.some(q => Math.hypot(q.x - x, q.z - z) < 4)) { const c = p(.5, .12, L - .08); torches.push({ x: c[0], y: c[1], z: c[2], c: d.colors.accent }) }
     })
   }
   return any ? { geo: t.build({ color: true, mat: true }), torches } : null

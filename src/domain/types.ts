@@ -49,6 +49,8 @@ export interface AssetDef {
   kind: AssetKind
   /** Tayyor model (domain/models.ts). Bo‘sh bo‘lsa shakl va ranglardan yasaladi */
   model?: string
+  /** Tayyor modelga tus: rangiga ko‘paytiriladi (qorong‘i qal’a binolari) */
+  tone?: string
   /** Shakl variantlari: 0..n */
   form: number
   /** 0..1 oralig‘idagi shakl sozlamalari */
@@ -73,7 +75,7 @@ export interface GameMap {
   base: number
   spawn: number
   /** Raqib yarmi kuz rangida: qaysi tomonda ekaningiz bir qarashda bilinadi */
-  autumn?: boolean
+  autumn?: boolean; /** Qizil tomonning toshlog‘i kul va cho‘g‘ */ evil?: boolean
   /** Ikki yarmini egri daryo ajratadi (riverZ), to‘g‘ri diagonal emas */ bend?: boolean
   /** Dushman chiqadigan qo‘shimcha darvozalar */
   gates?: number[]

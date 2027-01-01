@@ -40,12 +40,14 @@ export class Lanes {
     /* Yurak va minoralar: uchinchi minora qo‘rg‘on ichida, tepalikda, kazarmalar darrov orqasida */ const own = (id: string) => assets.get(id) ?? starterAssets().find(a => a.id === id)!; this.cart = own('ballista')
     // Xaritada yo‘llar belgilanmagan bo‘lsa, ikki qo‘rg‘on orasida bitta to‘g‘ri yo‘l bo‘ladi
     this.routes = (m.lanes?.length ? m.lanes : [[]]).map(l => [A, ...l, B])
-    this.pool = { blue: defs('blue'), red: defs('red'), bfoot: defs('bfoot'), rfoot: defs('rfoot'), bbow: defs('bbow'), rbow: defs('rbow'), wild: defs('wild'), boss: defs('boss') }
+    // Oddiy askarlar ikki tomonda ham bir xil kuchda: faqat ko‘rinishi har xil
+    const even = (k: string) => defs(k).map((d): CharacterDef => ({ ...d, trait: 'none', stats: { ...d.stats, armor: 10, resist: 0, bounty: 1, siege: false } }))
+    this.pool = { blue: defs('blue'), red: defs('red'), bfoot: even('bfoot'), rfoot: even('rfoot'), bbow: even('bbow'), rbow: even('rbow'), wild: defs('wild'), boss: defs('boss') }
     this.machine = this.dummy('arava', 'Qamal aravasi', 150, 10, 30)
     if (A < 0 || B < 0) return
-    const set = (b.p.forts as string[]).map(i => assets.get(i)).filter(a => !!a?.tower) as AssetDef[], look = assets.get(b.p.core as string) ?? [...assets.values()].find(a => a.kind === 'castle'), barn = own('kazarma'), P = this.routes.map(r => walkWay(m, r))
+    const pick = (k: string) => ((b.p[k] ?? []) as string[]).map(i => assets.get(i)).filter(a => !!a?.tower) as AssetDef[], blue = pick('forts'), red = pick('rforts'), cores = ['core', 'rcore'].map(k => assets.get(b.p[k] as string)), any = cores[0] ?? [...assets.values()].find(a => a.kind === 'castle'), sets = [blue, red.length && blue.length ? red : blue], barns = [own('kazarma'), own(red.length ? 'qora-kazarma' : 'kazarma')], P = this.routes.map(r => walkWay(m, r))
     for (const team of [0, 1] as const) this.routes.forEach((_, lane) => { const W = team ? [...P[lane]].reverse() : P[lane]; this.doors[team][lane] = W[awayStep(m, W, 8)] ?? W[0] })
-    for (const f of fortsOf(m, !!set.length)) { const d = f.tier === CORE ? look : f.rax !== undefined ? barn : f.tier === 4 ? set[set.length - 1] : set[Math.min(f.tier, set.length) - 1]; if (!d) continue; const u = this.raise(f.team, f.lane, f.tier, f.cell, d, f.rax); if (f.tier === CORE) this.cores[f.team] = u }
+    for (const f of fortsOf(m, !!blue.length)) { const set = sets[f.team], d = f.tier === CORE ? cores[f.team] ?? any : f.rax !== undefined ? barns[f.team] : f.tier === 4 ? set[set.length - 1] : set[Math.min(f.tier, set.length) - 1]; if (!d) continue; const u = this.raise(f.team, f.lane, f.tier, f.cell, d, f.rax); if (f.tier === CORE) this.cores[f.team] = u }
     // Ikki tomon qo‘shini birinchi minoralarining qoq o‘rtasida uchrashadi: yo‘li qisqasi biroz kechroq chiqadi
     this.late = this.routes.map((_, lane) => { const t1 = ([0, 1] as const).map(t => this.forts.find(f => f.team === t && f.fort!.lane === lane && f.fort!.tier === 1)?.fort!.cell ?? -1); return t1[0] < 0 || t1[1] < 0 ? [0, 0] : headStart(m, P[lane], [this.doors[0][lane], this.doors[1][lane]], t1 as [number, number]).map(d => d / TROOPSPEED(m)) as [number, number] })
     this.camps = [...(m.camps ?? []).map((cell, i) => ({ cell, ids: [], size: m.sizes?.[i] ?? i % 3, boss: false })), ...(m.pit !== undefined && m.pit >= 0 ? [{ cell: m.pit, ids: [], size: 3, boss: true }] : [])]; for (const c of this.camps) if (c.boss) this.fill(c)

@@ -25,9 +25,9 @@ export function autoForts(m: GameMap, towers = true): FortSpot[] {
   const near = (c: number, X: number, Z: number, d: number) => { const q = at(m, c); return Math.hypot(q.x - X, q.z - Z) < d }
   /* Boshqa binoga yopishmagan eng yaqin bo‘sh katak */ const free = (x: number, z: number, gap = 1.6) => { let c = m.spawn, bs = 1e9; for (let i = 0; i < w * m.h; i++) { const X = i % w + .5, Z = ((i / w) | 0) + .5, q = Math.hypot(X - x, Z - z) + (out.some(f => near(f.cell, X, Z, gap)) ? 9 : 0); if (q < bs && walkable(m, i, blocked)) { bs = q; c = i } } return c }
   /* Yo‘lning qoq o‘rtasi, ikki yonidan o‘tsa bo‘ladi. Yo‘l tor bo‘lsa chetida */ const middle = (P: number[], k: number) => {
-    const p = P[Math.min(P.length - 1, k)], x = p % w, z = (p / w) | 0, road = (X: number, Z: number) => X >= 0 && Z >= 0 && X < w && Z < m.h && m.ground[Z * w + X] === PATH && walkable(m, Z * w + X, blocked)
+    const p = P[Math.min(P.length - 1, k)], x = p % w, z = (p / w) | 0, road = (X: number, Z: number) => X >= 0 && Z >= 0 && X < w && Z < m.h && (m.ground[Z * w + X] === PATH || m.level[Z * w + X] === 2) && walkable(m, Z * w + X, blocked)
     const room = (X: number, Z: number) => { for (let r = 1; r < 5; r++) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) if (Math.max(Math.abs(a), Math.abs(b)) === r && Math.hypot(a, b) < r + .5 && !road(X + a, Z + b)) return Math.hypot(a, b); return 5 }
-    let best = -1, bs = -1e9; for (let Z = z - 4; Z <= z + 4; Z++) for (let X = x - 4; X <= x + 4; X++) { if (!road(X, Z)) continue; const q = room(X, Z), v = q * 2 - Math.hypot(X - x, Z - z) * .6; if (q >= 2 && v > bs) { bs = v; best = Z * w + X } }
+    let best = -1, bs = -1e9; for (let Z = z - 4; Z <= z + 4; Z++) for (let X = x - 4; X <= x + 4; X++) { if (!road(X, Z)) continue; const q = room(X, Z), v = q * 2 - Math.hypot(X - x, Z - z) * (m.ground[p] === PATH ? .6 : 1.3); if (q >= 2 && v > bs) { bs = v; best = Z * w + X } }
     return best < 0 ? edge(P, k) : best
   }
   const edge = (P: number[], k: number) => {

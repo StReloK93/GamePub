@@ -54,7 +54,7 @@ export function waterMesh(r: Relief, x0: number, z0: number, x1: number, z1: num
 const C = new Map<string, THREE.Color>(); export const col = (s: string) => { let k = C.get(s); if (!k) C.set(s, k = new THREE.Color(s)); return k }
 /** O‘t, gul, qamish va mayda toshlar. Maysa to‘da-to‘da o‘sadi, kataklarga bog‘lanmagan. */
 const FALL = ['#ffc46a', '#f0a850', '#ffd88a', '#e8b060']
-export function floraMesh(r: Relief, busy: (x: number, z: number) => boolean, hi: boolean, x0: number, z0: number, x1: number, z1: number, thin = 1) {
+export function floraMesh(r: Relief, busy: (x: number, z: number) => boolean, hi: boolean, x0: number, z0: number, x1: number, z1: number, thin = 1, garden?: (x: number, z: number) => boolean) {
   const t = new Tris(), peb = new Tris()
   const card = (x: number, z: number, w: number, h: number, a: number, id: number, tint: string, k = 1) => {
     const y = r.at(x, z) - .015, X = Math.cos(a) * w, Z = Math.sin(a) * w, u0 = (id % 4) / 4 + .004, u1 = u0 + .242, v0 = id < 4 ? .504 : .004, v1 = v0 + .492, c = col(tint), lx = (hash(x * 9 + z) - .5) * h * .3, lz = (hash(z * 9 + x) - .5) * h * .3, [gx, gz] = r.slope(x, z), l = Math.hypot(gx, 1, gz), n = [-gx / l, 1 / l, -gz / l] as const
@@ -69,8 +69,8 @@ export function floraMesh(r: Relief, busy: (x: number, z: number) => boolean, hi
     if (wet > .3) continue
     if (tall > .42) { if (r1 < thin) { tuft(x, z, .22, .4 + r2 * .22, CARD.tall, tint, s, .92); if (hi) tuft(x + .12, z + .1, .2, .34 + r1 * .2, r2 > .9 ? CARD.dry : CARD.tall, tint, s + 1, .9) } continue }
     // Maysa zichligi yirik dog‘lar bilan o‘zgaradi, tik qiyalikda kamayadi
-    const patch = vnoise(x * .55, z * .55, 33), dens = green * (patch * 1.5 - .28) * (1 - sm(.45, .8, steep))
-    if (r1 < dens * thin * .85) { const f = hash(s + 11), id = f > .985 ? CARD.white : f > .97 ? CARD.violet : f > .92 ? CARD.dry : r2 > .5 ? CARD.tuft : CARD.tuft2; tuft(x, z, .13 + r2 * .07, (id >= 4 ? .22 : .16) + r2 * .14 + patch * .09, id, tint, s, .82 + r1 * .2) }
+    const patch = vnoise(x * .55, z * .55, 33), dens = green * (patch * 1.5 - .28 + (garden?.(x, z) ? .15 : 0)) * (1 - sm(.45, .8, steep))
+    if (r1 < dens * thin * .85) { const f = garden?.(x, z) ? .9 + hash(s + 11) * .1 : hash(s + 11), id = f > .985 ? CARD.white : f > .97 ? CARD.violet : f > .92 ? CARD.dry : r2 > .5 ? CARD.tuft : CARD.tuft2; tuft(x, z, .13 + r2 * .07, (id >= 4 ? .22 : .16) + r2 * .14 + patch * .09, id, tint, s, .82 + r1 * .2) }
     else if (m[3] > .6 && r1 < .022 * thin) tuft(x, z, .13, .2 + r2 * .08, CARD.dry, tint, s)
     // Toshchalar: yo‘l cheti, tik joy va toshloqda ko‘proq
     const st = .004 + m[5] * .035 + m[3] * .012 + (m[PATH] > .15 && m[PATH] < .5 ? .05 : 0) + sm(.4, .7, steep) * .12
@@ -89,8 +89,8 @@ const HEAD = 'varying vec2 vW; uniform mediump sampler2DArray uTex; uniform floa
 const WALK = 'if(uLand.z>.5){ float wk=texture2D(uWalk,(vW+1.)/(uLand.xy+2.)).r; diffuseColor.rgb*=mix(vec3(.4,.43,.42),vec3(1.),smoothstep(.22,.62,wk+(texture(uTex,vec3(vW*.33,9.)).r-.5)*.3)); }'
 const FOG = `${MIST}\n#include <opaque_fragment>`
 /** Bitta xaritaga tegishli shader qiymatlari. */
-export interface SoilU { uA: { value: THREE.Texture | null }; uB: { value: THREE.Texture | null }; uBox: { value: THREE.Vector4 } }
-const SPLAT = 'uniform sampler2D uA,uB; uniform vec4 uBox;\n'
+export interface SoilU { uA: { value: THREE.Texture | null }; uB: { value: THREE.Texture | null }; uBox: { value: THREE.Vector4 }; /** Qizil tomonning toshlog‘i kul va cho‘g‘ (qora qal’a) */ uEvil: { value: number } }
+const SPLAT = 'uniform float uEvil; uniform sampler2D uA,uB; uniform vec4 uBox;\n'
 export function groundMaterial(u: SoilU) {
   const hi = detail(), m = litMaterial(), key = styleKey(); m.vertexColors = false
   const G = { value: groundTexture(hi) }
@@ -104,7 +104,9 @@ void lay(float w,vec2 p,float l,inout vec4 acc,inout float top){ if(w<.02) retur
 { vec2 uv=(vW-uBox.xy)*uBox.zw; vec4 A=texture2D(uA,uv), B=texture2D(uB,uv); vec2 p=vW*.36; gX=dFdx(p)${flat()}; gY=dFdy(p)${flat()};
  float n1=texture(uTex,vec3(vW*.09,0.)).r, n2=texture(uTex,vec3(vW*.31,9.)).r, sum=A.r+A.g+A.b+A.a+B.r;
  vec4 c=vec4(.05,.055,.03,.3); float top=0.; float g=clamp(1.-sum,0.,1.); if(g>.02){ c=pic(p,0.); top=c.a*.55+g*1.25; }
- lay(B.r,p,5.,c,top); { float ly=dot(c.rgb,vec3(.3,.59,.11)); c.rgb=mix(c.rgb,ly*vec3(.98,.9,.36),(1.-B.a)*.82); } lay(A.g,p*.9,2.,c,top); lay(A.b,p*.8,3.,c,top); lay(A.a,p*.8,4.,c,top); ${ST.anime ? '{ vec2 kx=gX, ky=gY; gX*=2.6; gY*=2.6; lay(A.r,p,1.,c,top); gX=kx; gY=ky; }' : 'lay(A.r,p,1.,c,top);'}
+ lay(B.r,p,5.,c,top); { float ly=dot(c.rgb,vec3(.3,.59,.11)); c.rgb=mix(c.rgb,ly*vec3(.98,.9,.36),(1.-B.a)*.82); } lay(A.g,p*.9,2.,c,top); lay(A.b,p*.8,3.,c,top); lay(A.a,p*.8,4.,c,top); if(uEvil>.5){ float st=smoothstep(.3,.7,A.a)*smoothstep(.05,.3,g+A.a), ly=dot(c.rgb,vec3(.3,.59,.11)), evil=st*(1.-B.a), elf=st*B.a;
+  if(evil>.01){ vec2 q=vW*.075+(vec2(n1,n2)-.5)*.09; float e=texture(uTex,vec3(q,7.)).r, hot=smoothstep(.47,.6,texture(uTex,vec3(vW*.021+.7,0.)).r+(n2-.5)*.1), cr=smoothstep(.405,.35,e); c.rgb=mix(c.rgb,(ly*.8+.05)*vec3(.62,.52,.66)*(1.-.45*cr),evil); c.rgb+=(vec3(1.25,.26,.04)*cr+vec3(.34,.06,.02)*smoothstep(.47,.38,e))*evil*hot*(.8+.2*sin(uTime*1.3+vW.x*.6)); }
+  if(elf>.01){ float t=texture(uTex,vec3(vW*.16,12.)).r; c.rgb=mix(c.rgb,(ly*.5+.3)*mix(vec3(1.02,1.04,.92),vec3(.5,.9,.8),smoothstep(.4,.7,t)),elf*.8); } } ${ST.anime ? '{ vec2 kx=gX, ky=gY; gX*=2.6; gY*=2.6; lay(A.r,p,1.,c,top); gX=kx; gY=ky; }' : 'lay(A.r,p,1.,c,top);'}
 ${ST.anime ? ` // Yo‘l qumdan to‘qroq va atrofi ingichka hoshiyali: qayerdan yurish bir qarashda bilinadi
  { float pw=smoothstep(.36,.6,A.r); vec3 pc=mix(c.rgb,vec3(dot(c.rgb,vec3(.3,.59,.11)))*vec3(1.16,.98,.76),.35); c.rgb=mix(c.rgb,pc*vec3(.74,.62,.55),pw); c.rgb*=1.-.34*smoothstep(.2,.4,A.r)*(1.-smoothstep(.46,.62,A.r)); c.rgb*=mix(vec3(1.),vec3(.96,.96,1.),smoothstep(.4,.7,A.g)); }` : ''}
  // Qirg‘oq va tubda daryo toshlari

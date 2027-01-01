@@ -32,7 +32,7 @@ export class Batch {
     if (this.colored) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 3), 3)
     this.parent.add(m); return m
   }
-  protected grow() { const o = this.mesh; this.cap *= 2; this.mesh = this.make(); this.mesh.instanceMatrix.array.set(o.instanceMatrix.array); if (o.instanceColor) this.mesh.instanceColor!.array.set(o.instanceColor.array); this.mesh.renderOrder = o.renderOrder; this.parent.remove(o); o.dispose() }
+  protected grow() { const o = this.mesh; this.cap *= 2; this.mesh = this.make(); this.mesh.instanceMatrix.array.set(o.instanceMatrix.array); if (o.instanceColor) { this.mesh.instanceColor ??= new THREE.InstancedBufferAttribute(new Float32Array(this.cap * 3).fill(1), 3); this.mesh.instanceColor.array.set(o.instanceColor.array) } this.mesh.renderOrder = o.renderOrder; this.parent.remove(o); o.dispose() }
   begin() { this.n = 0 }
   put(x: number, y: number, z: number, rot = 0, sx = 1, sy = sx, sz = sx, tilt = 0) {
     if (this.n >= this.cap) this.grow()

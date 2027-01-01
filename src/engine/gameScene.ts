@@ -245,7 +245,7 @@ export class GameScene {
     const keep = (c: number, d: AssetDef, level: number, hp: number, max: number, flash: number, rot: number, kick: number, team: number, size = 1) => {
       // Ko‘rinishi holatiga qarab: daraja, shikast, vayrona
       const p = s.center(c), dead = hp <= 0, L = level > 1 ? lookOf(d, level > 2 ? 'l3' : 'l2') : null, D = dead ? lookOf(d, 'dead') : hp < max * .5 ? lookOf(d, 'hurt') : null
-      const e = this.tower(dressed(d, D?.model ?? L?.model)), k = 1.18 * size * (L?.size ?? 1) * (D?.size ?? 1), T = (L?.tone ?? 1) * (D?.tone ?? 1), h = 1 + flash * .9; p.y = R.foot(p.x, p.z, .3); if (s.lanes) col.setRGB(T * h * (team ? 1.14 : .9), T * (team ? .88 : .98), T * (team ? .84 : 1.14)); else col.setRGB(T * h, T, T)
+      const e = this.tower(dressed(d, D?.model ?? L?.model)), k = 1.18 * size * (L?.size ?? 1) * (D?.size ?? 1), T = (L?.tone ?? 1) * (D?.tone ?? 1), h = 1 + flash * .9; p.y = R.foot(p.x, p.z, .3); if (s.lanes) col.setRGB(T * h * (team ? 1.14 : .9), T * (team ? .88 : .98), T * (team ? .84 : 1.14)); else col.setRGB(T * h, T, T); if (d.tone) col.multiply(HC.set(d.tone))
       e.body.color(e.body.put(p.x, p.y, p.z, s.map.flat ? 0 : Math.PI / 4, k), col); if (e.head && !dead) e.head.color(e.head.put(p.x - Math.sin(rot) * .06 * kick, p.y + e.m.headY * k, p.z - Math.cos(rot) * .06 * kick, rot, k), col); shade(p.x, p.z, .52 * size)
       if (L?.smoke || D?.smoke) this.map.puffs.push({ x: p.x, y: p.y + e.m.height * k * (dead ? .4 : .8), z: p.z })
       if (ST.rings && !dead) side(p.x, p.y + .05, p.z, .62 * size * (L?.size ?? 1), mine(team))

@@ -8,7 +8,7 @@ const pack = (at: number) => JSON.stringify({ at, data: localStorage.getItem(DAT
 let had = ''
 /** Saqlangandan keyin faylga ham yozadi, o‘zgarish bo‘lmasa jim turadi. */
 export function share(last = false) { if (!on) return; try { const d = (localStorage.getItem(DATA) ?? '') + localStorage.getItem(TIL); if (d === had) return; had = d; const at = Date.now(); localStorage.setItem(AT, String(at)); post('/saqla', pack(at), last) } catch { /* xotira yopiq */ } }
-export const quit = () => post('/saqla/yop', '{}', true)
+export const quit = () => { const y = Q.get('yop'); if (y && /^\d+\/[\w-]+$/.test(y)) void fetch(`http://127.0.0.1:${y}`, { method: 'POST', mode: 'no-cors', keepalive: true }).catch(() => {}); else close() }
 if (on) try {
   const x = new XMLHttpRequest(); x.open('GET', '/saqla', false); x.send(); const f = x.status === 200 ? JSON.parse(x.responseText) as { at: number; data: string | null; til: string | null } | null : null, mine = Number(localStorage.getItem(AT) ?? 0)
   if (f && f.at > mine) { if (f.data) localStorage.setItem(DATA, f.data); if (f.til) localStorage.setItem(TIL, f.til); if (f.data) localStorage.setItem(AT, String(f.at)) }

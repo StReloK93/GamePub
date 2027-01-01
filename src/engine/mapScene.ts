@@ -40,7 +40,7 @@ function medallion() {
 /** Kattaligi va burilishi katakka qarab doim bir xil chiqadi. */
 export const itemRot = (d: AssetDef, i: number, flat = false) => d.kind === 'tree' || d.kind === 'rock' || d.kind === 'crystal' || d.kind === 'bush' || d.kind === 'box' ? hash(i) * 6.28 : d.kind === 'tower' || d.kind === 'castle' ? flat ? 0 : Math.PI / 4 : hash(i) > .5 ? 0 : Math.PI / 2
 
-const GC = new THREE.Color(), CH = 8, sat = (v: number) => v < 0 ? 0 : v > 1 ? 1 : v
+const GC = new THREE.Color(), TC = new THREE.Color(), CH = 8, sat = (v: number) => v < 0 ? 0 : v > 1 ? 1 : v
 // Soya yo‘nalishi: kamera burchagi (45°) va quyosh burchagidan
 let SX = 0, SZ = 0; const sunFrom = (flat?: boolean) => { const a = (flat ? 0 : Math.PI / 4) - 1.2 + Math.PI; SX = Math.sin(a); SZ = Math.cos(a) }
 /** Yerdagi yorug‘lik dog‘i. */
@@ -58,7 +58,7 @@ export const mapNeeds = (m: GameMap, assets: Map<string, AssetDef>, base?: Asset
 /** Xaritaning ko‘rinishi: yer, buyumlar, chiqish joyi va baza. Muharrir ham, o‘yin ham shuni ishlatadi. */
 export class MapScene {
   group = new THREE.Group()
-  relief: Relief; private soil: SoilMap; private su: SoilU = { uA: { value: null }, uB: { value: null }, uBox: { value: new THREE.Vector4() } }; private mats: THREE.Material[]
+  relief: Relief; private soil: SoilMap; private su: SoilU = { uA: { value: null }, uB: { value: null }, uBox: { value: new THREE.Vector4() }, uEvil: { value: 0 } }; private mats: THREE.Material[]
   private walls: THREE.Mesh | null = null; private torches: Torch[] = []; private torch: Batch; private fires: Batch
   private far: THREE.Mesh[] = []; private edge: THREE.LineLoop | null = null
   /** Muharrirda: o‘yin maydonining chegara chizig‘i */
@@ -89,7 +89,7 @@ export class MapScene {
   setTerrain(m: GameMap) {
     const R = this.relief, dirty = R.update(m), old = new Set(this.chunks.keys()), hi = this.hi, near = (x0: number, z0: number, x1: number, z1: number) => { if (!dirty) return false; for (let z = Math.max(0, z0 + R.E - 1); z < Math.min(R.H, z1 + R.E + 1); z++) for (let x = Math.max(0, x0 + R.E - 1); x < Math.min(R.W, x1 + R.E + 1); x++) if (dirty[z * R.W + x]) return true; return false }
     const cnt = [0, 0, 0, 0, 0, 0, 0]; for (const g of m.ground) cnt[g]++; cnt[0] += cnt[6]; const top = Math.max(cnt[0], cnt[3], cnt[4], cnt[5]); setZone(top === cnt[3] ? 'sand' : top === cnt[4] ? 'snow' : top === cnt[5] ? 'stone' : 'grass')
-    this.W = m.w; this.D = m.h; U.uLand.value.set(m.w, m.h, 1, 0)
+    this.W = m.w; this.su.uEvil.value = m.evil ? 1 : 0; this.D = m.h; U.uLand.value.set(m.w, m.h, 1, 0)
     if (dirty) { this.soil.update(R, dirty); this.su.uA.value = this.soil.a; this.su.uB.value = this.soil.b; this.su.uBox.value.set(-R.E, -R.E, 1 / R.W, 1 / R.H) }
     const busy = (x: number, z: number) => { const a = Math.floor(x), b = Math.floor(z); return a >= 0 && b >= 0 && a < m.w && b < m.h && !!m.items[b * m.w + a] && Math.hypot(x - a - .5, z - b - .5) < .3 }
     const make = (id: string, x0: number, z0: number, x1: number, z1: number, out: boolean) => {
@@ -97,7 +97,7 @@ export class MapScene {
       old.delete(id); const was = this.chunks.get(id); if (was && was.busy === items && !near(x0, z0, x1, z1)) return
       this.drop(id); const mesh: THREE.Mesh[] = [], add = (g: THREE.BufferGeometry, i: number, cast = false) => { if (!g.index?.count) return g.dispose(); const o = new THREE.Mesh(g, this.mats[i]); o.receiveShadow = true; o.castShadow = cast; o.matrixAutoUpdate = false; if (i === 2) o.renderOrder = 1; this.group.add(o); mesh.push(o) }
       add(groundMesh(R, x0, z0, x1, z1, out ? 2 : hi ? 1 : 2, out ? .3 : .1), 0); add(waterMesh(R, x0, z0, x1, z1), 2)
-      const k = 6, f = out ? floraMesh(R, busy, hi, Math.max(x0, -k), Math.max(z0, -k), Math.min(x1, m.w + k), Math.min(z1, m.h + k), .7) : floraMesh(R, busy, hi, x0, z0, x1, z1); add(f.flora, 3); add(f.stones, 1)
+      const k = 6, f = out ? floraMesh(R, busy, hi, Math.max(x0, -k), Math.max(z0, -k), Math.min(x1, m.w + k), Math.min(z1, m.h + k), .7) : floraMesh(R, busy, hi, x0, z0, x1, z1, 1, m.evil ? (x, z) => x < m.w / 2 && m.level[(z | 0) * m.w + (x | 0)] === 2 : undefined); add(f.flora, 3); add(f.stones, 1)
       this.chunks.set(id, { busy: items, mesh })
     }
     for (let z = 0; z < m.h; z += CH) for (let x = 0; x < m.w; x += CH) make(x + ',' + z, x, z, Math.min(x + CH, m.w), Math.min(z + CH, m.h), false)
@@ -155,8 +155,8 @@ export class MapScene {
     const sh = (x: number, _y: number, z: number, r: number, h = 0) => { if (!this.shadowsOn) { const X = x + SX * h * .32, Z = z + SZ * h * .32; this.shadows.lay(X, R.at(X, Z) + .035, Z, R.slope(X, Z, .35), Math.atan2(SX, SZ), r * .8, r * .8 + h * .3) } }
     m.items.forEach((id, i) => {
       const d = id && assets.get(id); if (!d || isJoined(d)) return
-      const e = this.model(d), x = i % m.w + .5, z = ((i / m.w) | 0) + .5, nat = d.kind === 'tree' || d.kind === 'rock' || d.kind === 'bush', y = nat ? R.at(x, z) - .02 : R.foot(x, z, .32), s = d.kind === 'tree' ? 1.12 + hash(i + 3) * .5 : nat ? .9 + hash(i + 3) * .35 : 1, rot = itemRot(d, i, m.flat)
-      e.body.put(x, y, z, rot, s); e.head?.put(x, y + e.m.headY, z, rot); sh(x, y, z, .5, Math.min(1.4, e.m.height * .7))
+      const e = this.model(d), x = i % m.w + .5, z = ((i / m.w) | 0) + .5, nat = d.kind === 'tree' || d.kind === 'rock' || d.kind === 'bush', y = nat ? R.at(x, z) - .02 : R.foot(x, z, .32), s = d.kind === 'tree' ? 1.12 + hash(i + 3) * .5 : nat ? .9 + hash(i + 3) * .35 : d.kind === 'house' && m.evil && m.level[i] === 2 ? 1.5 : 1, rot = itemRot(d, i, m.flat)
+      { const k = e.body.put(x, y, z, rot, s); if (d.tone) e.body.color(k, GC.set(d.tone)) } e.head?.put(x, y + e.m.headY, z, rot); sh(x, y, z, .5, Math.min(1.4, e.m.height * .7))
       if (d.kind === 'lamp') this.spots.push({ x, y, z, c: d.colors.accent, s: 1.7 }); else if (d.kind === 'crystal') this.spots.push({ x, y, z, c: d.colors.main, s: 1.1 }); else if (d.kind === 'house') this.spots.push({ x, y, z, c: '#ffb347', s: 1.2 })
       if (d.kind === 'house' && d.form === 0 && !d.model) { const w = .55 + d.shape.b * .25, h = .3 + d.shape.a * .35 + .04 + (.2 + d.shape.c * .3) + .16, X = w * .25, Z = -.1; this.pipes.push({ x: x + X * Math.cos(rot) + Z * Math.sin(rot), y: y + h, z: z - X * Math.sin(rot) + Z * Math.cos(rot) }) }
     })
@@ -166,7 +166,7 @@ export class MapScene {
     if (m.base >= 0 && baseAsset) { const [x, y, z] = ctr(m.base), L = this.baseState && lookOf(baseAsset, this.baseState), b = this.model(L ? dressed(baseAsset, L.model) : baseAsset).body, k = L ? L.size : 1, T = L ? L.tone : 1, f = R.foot(x, z, .5); b.color(b.put(x, f, z, m.flat ? 0 : Math.PI / 4, 1.45 * k), GC.setRGB(T, T, T)); if (L?.smoke) this.pipes.push({ x: x + .3, y: f + .9, z }, { x: x - .4, y: f + .6, z: z + .3 }); sh(x, y, z, .95, 1); this.spots.push({ x, y, z, c: '#ffb347', s: 1.6 }) }
     if (m.spawn >= 0 && m.ground[m.spawn] === PATH) { const [x, y, z] = ctr(m.spawn); this.medal.put(x, y + .03, z, m.flat ? 0 : Math.PI / 4, 2.7) }
     if (m.spawn >= 0 && this.showSpawn) this.spawn.put(...ctr(m.spawn))
-    for (const f of this.forts) { const [x, , z] = ctr(f.cell), y = R.foot(x, z, .3), e = this.model(f.def), k = 1.18 * f.size, T = f.on ? 1.6 : 1; GC.setRGB(T * (f.team ? 1.14 : .9), T * (f.team ? .88 : .98), T * (f.team ? .84 : 1.14)); e.body.color(e.body.put(x, y, z, 0, k), GC); if (e.head) e.head.color(e.head.put(x, y + e.m.headY * k, z, 0, k), GC); sh(x, y, z, .8, 1); if (f.on) this.spawn.put(x, R.at(x, z), z) }
+    for (const f of this.forts) { const [x, , z] = ctr(f.cell), y = R.foot(x, z, .3), e = this.model(f.def), k = 1.18 * f.size, T = f.on ? 1.6 : 1; GC.setRGB(T * (f.team ? 1.14 : .9), T * (f.team ? .88 : .98), T * (f.team ? .84 : 1.14)); if (f.def.tone) GC.multiply(TC.set(f.def.tone)); e.body.color(e.body.put(x, y, z, 0, k), GC); if (e.head) e.head.color(e.head.put(x, y + e.m.headY * k, z, 0, k), GC); sh(x, y, z, .8, 1); if (f.on) this.spawn.put(x, R.at(x, z), z) }
     extra?.draw()
     for (const e of this.models.values()) { e.body.end(); e.head?.end(); e.body.keep(); e.head?.keep() }
     this.shadows.keep(); this.seen = ''

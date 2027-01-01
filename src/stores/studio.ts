@@ -22,7 +22,7 @@ const OLD_LANE: Record<string, string> = { 'y-tigh': '["Yo‘lbars tishi",90,{"d
 export type View = 'games' | 'characters' | 'assets' | 'map' | 'items' | 'rules' | 'play'
 export interface Best { stars: number; time: number; kills: number; diff?: number }
 /** Saqlangan ish bosqichi va uch yo‘l kartasining oldingi (o‘zgartirilmagan) nusxalari */
-const LANES_LOOK = 19, LANES_MAPS = new Set(['1quld6c', 'h101bk'])
+const LANES_LOOK = 20, LANES_MAPS = new Set(['1quld6c', 'h101bk'])
 interface Saved { v: 1; look?: number; characters: CharacterDef[]; assets: AssetDef[]; items: ItemDef[]; games: Game[]; current: string; /** O‘yinlarning eng yaxshi natijasi */ records?: Record<string, Best>; /** Har kartada oxirgi tanlangan rejim, qiyinlik va qahramon */ picks?: Record<string, Pick>; settings: { quality: Quality; /** Kompyuterda sichqoncha o‘yin ichida ushlab turiladi */ lock?: boolean; fps: boolean; sound: number; music: number; name: string; /** O‘yin tezligi va boshqaruv maslahati necha marta ko‘rsatilgani */ speed?: number; /** Kichik xarita ko‘rinsinmi */ mini?: boolean; /** Qahramon jostik (klaviatura) bilanmi yoki bosilgan joyga yuradimi */ control?: 'stick' | 'tap'; tips?: number; /** Jiddiy anime, jamoa halqasi, jon chiziqlari: berilmagan bo‘lsa yoqilgan */ anime?: boolean; rings?: boolean; bars?: boolean } }
 /** Ochiq o‘yindagi o‘rin: qahramon, dushman, minora va hokazo. */
 export interface Role { block: Block; k: string; many: boolean; name: string }
@@ -138,6 +138,12 @@ function upgrade(d: Saved): Saved {
   if ((d.look ?? 0) < 19) {
     const more = (L: CharacterDef[]) => { for (const c of f.characters) if (!L.some(x => x.id === c.id)) L.push(clone(c)) }; more(d.characters)
     for (const g of d.games) { const b = find(g, 'lanes'); if (!b) continue; more(g.characters); for (const i of SHOPS.yol.items) { const q = g.items.find(x => x.id === i.id); if (!q) g.items.push(clone(i)); else if (q.group === 'ogir' && i.group === 'hiyla') q.group = 'hiyla' } const was = (k: string, L: string[]) => JSON.stringify(b.p[k]) === JSON.stringify(L); if (was('blue', ['knight', 'archer', 'malika', 'ronin', 'dehqon'])) b.p.blue = [...LIGHT]; if (was('red', ['orc', 'mage', 'pirate', 'robot', 'bori'])) b.p.red = [...SHADE] }
+  }
+  // O‘rmon elflari va qora qal’a: yangi minora va binolar. Odam minora kuchini o‘zgartirgan bo‘lsa, yangisiga o‘sha kuch o‘tadi
+  if ((d.look ?? 0) < 20) {
+    const FROM: Record<string, string> = { 'e-kamon': 't-arrow', 'e-sehr': 't-bolt', 'e-toj': 't-cannon', 'q-kamon-m': 't-arrow', 'q-sehr-m': 't-bolt', 'q-toj-m': 't-cannon' }
+    const more = (L: AssetDef[]) => { for (const a of f.assets) if (!L.some(x => x.id === a.id)) { const n = clone(a), was = L.find(x => x.id === FROM[a.id])?.tower; if (was && n.tower) n.tower = clone(was); L.push(n) } }; more(d.assets)
+    for (const g of d.games) { const b = find(g, 'lanes'); if (!b) continue; more(g.assets); const n = find(f.games[TEMPLATES.findIndex(x => x.id === 'lanes')], 'lanes')!; if (JSON.stringify(b.p.forts) === JSON.stringify(['t-arrow', 't-bolt', 't-cannon'])) b.p.forts = clone(n.p.forts); b.p.rforts ??= clone(b.p.forts === n.p.forts || (b.p.forts as string[])[0] === 'e-kamon' ? n.p.rforts : b.p.forts); b.p.rcore ??= b.p.core === 'yurak' ? n.p.rcore : b.p.core }
   }
   // Uch yo‘l kartasi yangilandi. Odam o‘zgartirgan karta “(eski)” nomi bilan saqlanadi
   if ((d.look ?? 0) < LANES_LOOK) {
