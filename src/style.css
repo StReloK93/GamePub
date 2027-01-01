@@ -6,6 +6,8 @@
 @custom-variant wide { @media (min-width: 64rem), (orientation: landscape) and (max-height: 520px) { @slot; } }
 @custom-variant thin { @media (max-width: 63.99rem) and (min-height: 520.1px), (max-width: 63.99rem) and (orientation: portrait) { @slot; } }
 @custom-variant short { @media (orientation: landscape) and (max-height: 520px) { @slot; } }
+/* O‘yin ichida ushlangan sichqonchada brauzerning :hover i ishlamaydi, o‘rniga .hov sinfi qo‘yiladi (engine/mouseLock.ts) */
+@custom-variant hover { @media (hover: hover) { &:hover { @slot; } } &.hov { @slot; } }
 /* Outfit da kirill harflari yo‘q: ruscha matn Onest bilan chiqadi, boshqa tillarda u yuklanmaydi */
 @font-face { font-family: "Onest Variable"; font-weight: 100 900; font-display: swap; src: url("@fontsource-variable/onest/files/onest-cyrillic-wght-normal.woff2") format("woff2-variations"); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
 @theme {

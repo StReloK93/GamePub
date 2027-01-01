@@ -101,7 +101,7 @@ export class Lanes {
     if ((this.timer -= dt) <= 0) { if (!this.n) for (const p of s.players) p.picked = true; this.timer = T.gap; this.n++; for (const team of [0, 1] as const) this.routes.forEach((_, lane) => this.muster(team, lane)) }
     if (this.queue.length) this.queue = this.queue.filter(q => {
       if ((q.t -= dt) > 0) return true
-      const u = s.unit(q.def, this.doors[q.team][q.lane] ?? (q.team ? this.routes[q.lane].at(-1)! : this.routes[q.lane][0]), 1, q.team, 'lane'), k = this.power(), D = q.team ? { hp: s.hard.hp ** .2, dmg: s.hard.dmg ** .2 } : { hp: 1, dmg: 1 }, [hp, dmg] = TROOP[q.kind]; u.max = u.hp = Math.round(hp * k * D.hp * [1, 1.6, 2.4][q.up]); u.dmg = dmg * k * D.dmg * [1, 1.5, 2.2][q.up]; u.speed = TROOPSPEED(s.map); u.lane = q.lane; u.kind = q.kind; u.super = q.up; s.units.push(u); return false
+      const u = s.unit(q.def, this.doors[q.team][q.lane] ?? (q.team ? this.routes[q.lane].at(-1)! : this.routes[q.lane][0]), 1, q.team, 'lane'), k = this.power(), D = q.team === s.tough ? { hp: s.hard.hp ** .2, dmg: s.hard.dmg ** .2 } : { hp: 1, dmg: 1 }, [hp, dmg] = TROOP[q.kind]; u.max = u.hp = Math.round(hp * k * D.hp * [1, 1.6, 2.4][q.up]); u.dmg = dmg * k * D.dmg * [1, 1.5, 2.2][q.up]; u.speed = TROOPSPEED(s.map); u.lane = q.lane; u.kind = q.kind; u.super = q.up; s.units.push(u); return false
     })
     if ((this.wildT -= dt) <= 0) { this.wildT = T.wild; for (const c of this.camps) if (!c.boss && !s.units.some(u => u.dead < 0 && (c.ids.includes(u.id) || (u.team !== 2 && Math.hypot(u.x - c.cell % s.map.w - .5, u.z - ((c.cell / s.map.w) | 0) - .5) < 3)))) this.fill(c) }
     const B = this.camps.find(c => c.boss); if (B && !s.units.some(u => B.ids.includes(u.id) && u.dead < 0)) { if (this.bossT <= 0) this.bossT = T.boss[0] + s.time % 1 * (T.boss[1] - T.boss[0]); else if ((this.bossT -= dt) <= 0) this.fill(B) }
@@ -189,7 +189,7 @@ export class Lanes {
       if (id === 'blink' || id === 'hide') { if (flee || (big && id === 'hide' && d > 3)) { const q = s.center(u.home); if (s.castKit(u, i, flee ? { x: q.x, z: q.z } : undefined)) return void (u.skill = 1) } continue }
       if (flee || !t || t.fort || !(big || (i < 3 && fat && near > 2))) continue
       const far = FAR[id], area = AREA[id] ?? 0; if (d > (far ? far - .4 : area ? area * .8 : 3.2)) continue
-      u.skill = s.hard.dmg > 1.2 && u.team ? .7 : 1.4; if (!area) { const T = .45, e = t; s.tell(u, i, T); u.busy = T + .05; u.act = 'cast'; u.t = 0; u.rot = Math.atan2(t.x - u.x, t.z - u.z); s.wait(T, () => { if (u.dead < 0 && e.dead < 0 && u.stun <= 0) s.castKit(u, i, { x: e.x, z: e.z }) }); return }
+      u.skill = s.hard.dmg > 1.2 && u.team === s.tough ? .7 : 1.4; if (!area) { const T = .45, e = t; s.tell(u, i, T); u.busy = T + .05; u.act = 'cast'; u.t = 0; u.rot = Math.atan2(t.x - u.x, t.z - u.z); s.wait(T, () => { if (u.dead < 0 && e.dead < 0 && u.stun <= 0) s.castKit(u, i, { x: e.x, z: e.z }) }); return }
       // Yerga tushadigan mahoratdan oldin doira chiqadi: qochib ulgursa bo‘ladi
       const at = { x: far ? t.x : u.x, y: t.y, z: far ? t.z : u.z }; s.tell(u, i, .6); s.fx.push({ type: 'warn', ...at, s: area, t: .6 }); u.busy = .65; u.act = 'cast'; u.t = 0; s.wait(.6, () => { if (u.dead < 0 && u.stun <= 0) s.castKit(u, i, far ? at : undefined) }); return
     }

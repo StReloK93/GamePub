@@ -113,6 +113,8 @@ export class Sim {
     }
     this.aim()
   }
+  /** Qiyinlik kuchaytiradigan tomon: o‘yinchilarning hammasi 1-tomonda bo‘lsa, raqib 0-tomon. */
+  get tough(): 0 | 1 { return this.lanes && this.players.length && this.players.every(p => p.side === 1) ? 0 : 1 }
   addDef(d: CharacterDef) { this.chars.set(d.id, this.chars.get(d.id) ?? d); return d }
   wait(t: number, fn: () => void) { this.later.push({ t, fn }) }
   /** Ikki jangchi orasida devor yo‘qmi. */
@@ -257,7 +259,7 @@ export class Sim {
   /** Darajasi, xususiyatlari va buyumlaridan jon, zarba, mana va tezlik chiqadi. */
   fit(u: Unit) {
     const h = u.kit!, p = this.players[u.player] as Player | undefined, D = u.def.stats, A = attrs(u.def, h), st = passives(u.def, h); st.armor = (st.armor ?? 0) + A.chaqqon * .22; st.haste = (st.haste ?? 0) + A.chaqqon * .7; st.regen = (st.regen ?? 0) + .4 + A.kuch * .035; st.mreg = (st.mreg ?? 0) + (.3 + A.aql * .032) * (this.lanes?.T === TEMPOS.full ? 1 : 1.5); h.st = st
-    const g = p ? 1 : 1 + this.time / 60 * (this.lanes?.T.gear ?? .1), H = !p && u.team === 1 ? { hp: this.hard.hp ** .6, dmg: this.hard.dmg ** .6 } : { hp: 1, dmg: 1 }, s = p ? p.st = this.sum(p) : st
+    const g = p ? 1 : 1 + this.time / 60 * (this.lanes?.T.gear ?? .1), H = !p && u.team === this.tough ? { hp: this.hard.hp ** .6, dmg: this.hard.dmg ** .6 } : { hp: 1, dmg: 1 }, s = p ? p.st = this.sum(p) : st
     const m = Math.round((130 + D.hp * .35 + A.kuch * 6 + (h.rank - 1) * 4 + (s.hp ?? 0)) * g * H.hp), mm = Math.round(40 + A.aql * 5 + (s.mana ?? 0)); if (m > u.max && u.dead < 0 && u.max) u.hp += m - u.max; u.max = m; u.hp = Math.min(m, u.hp); h.mp = Math.min(mm, h.mp + (h.mmax ? Math.max(0, mm - h.mmax) : mm)); h.mmax = mm
     u.dmg = (8 + D.damage * .35 + A[A.main] * .6) * (1 + (s.dmg ?? 0) / 100) * g * H.dmg; u.speed = (1.75 + D.speed * .3) * (1 + (s.speed ?? 0) / 100)
   }
@@ -270,7 +272,7 @@ export class Sim {
   tell(u: Unit, i: number, t = 0) { u.told = this.time + t + .1; this.emit('cast', u, .05, undefined, { id: u.id, team: u.team, i, t, by: u.player }) }
   castKit(u: Unit, i: number, at?: { x: number; z: number }) {
     const h = u.kit!, s = kitOf(u.def).skills[i]; if (!s?.id || !h.lv[i] || h.cd[i] > 0 || h.mp < s.mana || u.dead >= 0 || u.stun > 0 || u.mute > 0) return false
-    const veil = u.buff.hide; u.buff.hide = 0; if (!this.cast(u, s.id, 1 + .06 * (h.lv[i] - 1) + (i === 3 ? .15 : 0), this.players[u.player] ?? null, { d: skillPower(u.def, h, i) * (!h || u.player >= 0 || u.team === 0 ? 1 : this.hard.dmg), at, top: i === 3 })) { u.buff.hide = veil; return false }
+    const veil = u.buff.hide; u.buff.hide = 0; if (!this.cast(u, s.id, 1 + .06 * (h.lv[i] - 1) + (i === 3 ? .15 : 0), this.players[u.player] ?? null, { d: skillPower(u.def, h, i) * (!h || u.player >= 0 || u.team !== this.tough ? 1 : this.hard.dmg), at, top: i === 3 })) { u.buff.hide = veil; return false }
     if (this.lanes && this.time > u.told) this.tell(u, i)
     h.mp -= s.mana; h.cd[i] = skillCd(u.def, h, i, this.stat(u).cdr); return true
   }

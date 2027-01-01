@@ -16,5 +16,5 @@ if errorlevel 1 (
   )
   copy /y package-lock.json node_modules\ornatilgan.json >nul
 )
-call npm run dev -- --open
+node tools\oyna.mjs
 pause

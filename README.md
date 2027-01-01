@@ -4,7 +4,9 @@ Personaj, minora, xarita va qoidalarni bitta dasturda yasab, shu yerning o‘zid
 Vue 3, TypeScript, Three.js, Tailwind 4. Personaj, bino va buyumlar tayyor realistik modellar (CC0), daraxt, o‘t va yer koddan yasaladi.
 
 ## Ishga tushirish
-`ishga-tushirish.bat` faylini ikki marta bosing (Node.js 20.19 yoki yangiroq kerak). Birinchi marta kutubxonalarni o‘zi o‘rnatadi.
+`ishga-tushirish.bat` faylini ikki marta bosing (Node.js 20.19 yoki yangiroq kerak). Birinchi marta kutubxonalarni o‘zi o‘rnatadi. O‘yin Chrome yoki Edge ning alohida oynasida (manzil qatorisiz) ochiladi: `tools/oyna.mjs`.
+
+Kompyuterda jang paytida sichqoncha o‘yin ichida ushlab turiladi (`src/engine/mouseLock.ts`), Esc bo‘shatadi; sozlamalardan o‘chiriladi. Bosh sahifadagi telefon belgisi o‘yinni telefon o‘lchamida ochadi (`src/components/PhoneTest.vue`, `src/engine/device.ts`).
 Qo‘lda: `npm install`, keyin `npm run dev`. Tekshirish: `npm test`, `npm run typecheck`.
 
 ## Ikki bo‘lim
@@ -98,7 +100,7 @@ Namuna: Warcraft III dagi DotA 6.83 (solishtirish: `dota-solishtirish/farqlar.md
 - **O‘rmon va daryo**: 12 uya (kichikdan qadimgigacha), ikki joyda belgilar (`RUNES`), boshliq bir martalik tirilish beradi.
 - **Ko‘rish**: jamoa ko‘rmagan joyda raqib ko‘rinmaydi (`Lanes.look`), ustida och soya (`TeamFog`, `engine/fog.ts`). Sayoz daryo: `engine/shoal.ts`.
 - **Panel**: `components/LanesHud.vue`. Kompyuterda pastki panel: Q W E R mahorat (sichqoncha turgan joyga), Shift bilan o‘rganish, A zarba, S to‘xtash, T binoga ko‘chish, C kamerani qaytarish, Tab jadval, ekran cheti kamerani suradi. Jostik usulida mahoratlar Q E R F. Telefonda mahorat tugmasini bosib surilsa mo‘ljalga olinadi.
-- **Do‘kon** (`domain/shops.ts` dagi `yol`, `components/LanesShop.vue`): faqat uyda. Qahramon uyga kirsa, pastdagi jang tugmalari o‘rniga do‘kon ikonkalari chiqadi; bosilsa to‘liq ekranli do‘kon ochiladi, yakka o‘yin kutib turadi. Minoralar yo‘l o‘rtasida (`lanes.ts` dagi `middle`). Karta DotA kichik xaritasidan o‘lchangan: egri daryo `map.ts` dagi `riverZ`, uyalar va so‘qmoqlar `levels.ts` dagi `uchyol`. Kompyuterda boshqaruv DotA dagidek: o‘ng tugma yurish va urish, chap tugma tanlash, A keyin chap tugma hujum, ekran cheti yoki strelkalar kamera. Erkin kamera: telefonda o‘ng yarmini surish, ikki barmoq yoki kichik xarita, “Qahramonga” tugmasi qaytaradi. Uydan kuryer qush olgan odam uzoqdan ham xarid qiladi, qush buyumni yetkazadi (`canShop`, `trip`, `barter`). Kuryerni urib bo‘lmaydi.
+- **Do‘kon** (`domain/shops.ts` dagi `yol`, `components/LanesShop.vue`): faqat uyda. Ochiq do‘konda raqam – bo‘lim, Q W E R / A S D F / Z X C V – katak (ikkinchi bosish oladi). Qahramon uyga kirsa, pastdagi jang tugmalari o‘rniga do‘kon ikonkalari chiqadi; bosilsa to‘liq ekranli do‘kon ochiladi, yakka o‘yin kutib turadi. Minoralar yo‘l o‘rtasida (`lanes.ts` dagi `middle`). Karta DotA kichik xaritasidan o‘lchangan: egri daryo `map.ts` dagi `riverZ`, uyalar va so‘qmoqlar `levels.ts` dagi `uchyol`. Kompyuterda boshqaruv DotA dagidek: o‘ng tugma yurish va urish, chap tugma tanlash, A keyin chap tugma hujum, ekran cheti yoki strelkalar kamera. Erkin kamera: telefonda o‘ng yarmini surish, ikki barmoq yoki kichik xarita, “Qahramonga” tugmasi qaytaradi. Uydan kuryer qush olgan odam uzoqdan ham xarid qiladi, qush buyumni yetkazadi (`canShop`, `trip`, `barter`). Kuryerni urib bo‘lmaydi.
 - **Buyum xususiyati**: bosiladigani `ACTS`, o‘zi ishlaydigani `PROPS` (`domain/items.ts`), qaysi buyumda qaysisi `OWN` da (`domain/shops.ts`), ta’siri `sim.ts` dagi `blow`, `hurt`, `spoils`, `useItem` da.
 - **Mahoratni sezish**: `sim.tell` skill boshlanganini e’lon qiladi (`cast` fx): oyoq ostida doira, tepasida nomi (`PlayView.vue` dagi `shouts`). Botlar uchun tayyorlanish vaqti `lanes.ts` dagi `mind` da.
 - **Holat qatori**: `domain/status.ts` va `components/StatusRow.vue`. Yakuniy jadval: `components/ScoreTable.vue`.

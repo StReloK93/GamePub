@@ -5,7 +5,9 @@ import { clone } from './util'
 /** O‘yin boshlanishidan oldingi tanlov: qanday o‘ynaladi, qanchalik qiyin, kim bilan. */
 export type ModeId = 'towers' | 'hero' | 'both' | 'hide' | 'seek' | 'one'
 export interface ModeInfo { id: ModeId; name: string; text: string }
-export interface Pick { mode: ModeId; diff: number; hero: string; /** Har jamoada necha qahramon (0 – kartadagidek) */ size?: number }
+export interface Pick { mode: ModeId; diff: number; hero: string; /** Har jamoada necha qahramon (0 – kartadagidek) */ size?: number; /** Uch yo‘lda o‘yinchi tomoni: 0 – o‘rmon elflari, 1 – qora qal’a */ side?: 0 | 1 }
+/** Uch yo‘ldagi ikki klan. */
+export const CLANS = [{ name: 'O‘rmon elflari', text: 'Pastki chap qo‘rg‘on' }, { name: 'Qora qal’a', text: 'Yuqori o‘ng qo‘rg‘on' }] as const
 const MODE: Record<ModeId, ModeInfo> = {
   towers: { id: 'towers', name: 'Minora quraman', text: 'Oltinga minora qurib himoya qilasiz' }, hero: { id: 'hero', name: 'Qahramon bo‘laman', text: 'Dushmanlarni o‘zingiz to‘xtatasiz' }, both: { id: 'both', name: 'Ikkalasi birga', text: 'Ham qurasiz, ham jang qilasiz, dushman ko‘proq' },
   hide: { id: 'hide', name: 'Yashirinaman', text: 'Vaqt tugaguncha topilmang' }, seek: { id: 'seek', name: 'Qidiraman', text: 'Hammani vaqtida toping' }, one: { id: 'one', name: '', text: '' },

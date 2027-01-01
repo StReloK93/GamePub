@@ -1,3 +1,4 @@
+import './engine/device'
 import '@fontsource-variable/outfit'
 import './style.css'
 import { createPinia } from 'pinia'

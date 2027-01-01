@@ -4,8 +4,10 @@ import { ref as keep } from 'vue'
 const page = keep<'home' | 'solo' | 'edit'>('home')
 </script>
 <script setup lang="ts">
-import { ChevronLeft, Copy, Play, Plus, Settings, Trash2, User, Users, Wrench } from '@lucide/vue'
+import { ChevronLeft, Copy, Play, Plus, Settings, Smartphone, Trash2, User, Users, Wrench } from '@lucide/vue'
 import { computed, ref } from 'vue'
+import PhoneTest from '../components/PhoneTest.vue'
+import { canTel } from '../engine/device'
 import FullButton from '../components/FullButton.vue'
 import GIcon from '../components/GIcon.vue'
 import UiButton from '../components/UiButton.vue'
@@ -17,7 +19,7 @@ import type { Game } from '../domain/types'
 import { LANG, LANGS, setLang } from '../lang'
 import { useStudio } from '../stores/studio'
 // Ro‘yxatda faqat nomi va turi: xarita "O‘ynash" bosilgandan keyin yuklanadi, shuning uchun sahifa darrov ochiladi
-const s = useStudio(), kill = ref<Game | null>(null), adding = ref(false); defineEmits<{ settings: [] }>()
+const s = useStudio(), kill = ref<Game | null>(null), adding = ref(false), phone = ref(false); defineEmits<{ settings: [] }>()
 const groups = computed(() => [{ name: '', games: s.data.games.filter(g => !g.old).sort((a, b) => +(kindOf(b) === LANES) - +(kindOf(a) === LANES)) }, { name: 'Eski kartalaringiz', games: s.data.games.filter(g => g.old) }].filter(g => g.games.length))
 const LANES: string = 'Uch yo‘l jangi', stars = (g: Game) => Math.max(0, ...Object.entries(s.data.records ?? {}).filter(([k]) => k.startsWith(g.id + '/')).map(([, r]) => r.stars))
 const start = (g: Game) => { s.data.current = g.id; s.ask() }
@@ -28,7 +30,7 @@ const start = (g: Game) => { s.data.current = g.id; s.ask() }
     <header class="relative flex items-center gap-2 px-3 py-3 lg:px-6 short:py-2">
       <template v-if="page !== 'home'"><UiButton small :icon="ChevronLeft" label="Bosh sahifa" @click="page = 'home'" /><h1 class="mr-auto truncate text-[22px] leading-none lg:text-[26px]">{{ page === 'solo' ? 'Yakka o‘yin' : 'Olamlar ustaxonasi' }}</h1></template><span v-else class="mr-auto" />
       <div v-if="page === 'home'" class="flex rounded-xl bg-edge/60 p-0.75" role="group" aria-label="Til"><button v-for="l in LANGS" :key="l.id" type="button" :lang="l.id" :title="l.name" :aria-label="l.name" :aria-pressed="LANG === l.id" class="h-8 w-9.5 rounded-[9px] text-[13px] font-semibold uppercase" :class="LANG === l.id ? 'bg-pick text-ink' : 'text-soft hover:text-pale'" @click="setLang(l.id)">{{ l.id }}</button></div>
-      <FullButton small /><UiButton small :icon="Settings" label="Sozlamalar" @click="$emit('settings')" />
+      <UiButton v-if="canTel()" small :icon="Smartphone" label="Telefon ko‘rinishi" @click="phone = true" /><FullButton small /><UiButton small :icon="Settings" label="Sozlamalar" @click="$emit('settings')" />
     </header>
 
     <main v-if="page === 'home'" class="relative flex min-h-0 flex-1 flex-col justify-end px-5 pb-10 sm:items-start sm:justify-center sm:px-[9vw] sm:pb-[8vh] short:pb-4">
@@ -49,6 +51,7 @@ const start = (g: Game) => { s.data.current = g.id; s.ask() }
           <div v-if="page === 'edit'" class="flex gap-1 pr-2"><UiButton small :icon="Copy" :label="`${g.name}: nusxa olish`" @click="s.copyGame(g)" /><UiButton small :icon="Trash2" :label="`${g.name}: o‘chirish`" @click="kill = g" /></div></li></ul></section>
     </div></main>
 
+    <PhoneTest v-if="phone" />
     <UiModal v-if="adding" title="Qanday karta yasaymiz?" wide @close="adding = false"><div class="grid gap-1.5 sm:grid-cols-2"><button v-for="t in TEMPLATES" :key="t.id" type="button" class="slot px-4 py-2.5 text-left hover:bg-well-2" @click="s.newGame(t)"><b class="block text-[17px] leading-tight">{{ t.name }}</b><span class="mt-0.5 block text-[14px] leading-snug text-soft">{{ t.text }}</span></button></div></UiModal>
     <UiModal v-if="kill" title="Karta o‘chirilsinmi?" @close="kill = null"><p>“{{ kill.name }}” xaritasi, binolari, personajlari va qoidalari bilan butunlay o‘chadi. Boshqa kartalarga ta’sir qilmaydi.</p><div class="mt-5 flex gap-2"><UiButton kind="danger" class="flex-1" @click="s.removeGame(kill.id); kill = null">O‘chirish</UiButton><UiButton class="flex-1" @click="kill = null">Qoldirish</UiButton></div></UiModal>
   </div>

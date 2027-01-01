@@ -61,7 +61,7 @@ export function characterThumb(d: CharacterDef, view: CharView = 'full') {
     const raw = toRaw(ST), was = raw.anime; if (clear) raw.anime = false
     const c = new CrowdBatch(scene, copy, view !== 'full' && !copy.model, 1), H = characterHeight(copy) + (copy.model ? 0 : view === 'head' ? 0 : copy.race === 'rabbit' ? .34 : copy.hat === 'wizard' ? .16 : 0)
     c.begin(); c.add(0, 0, 0, 0, 1, 'idle', 0); c.end()
-    if (view === 'face') shot(key, 128, 128, new THREE.Vector3(0, H - .16 * copy.body.head, 0), .44 * copy.body.head, .34, .08, false, 5.4); else if (view === 'big') shot(key, 400, 480, new THREE.Vector3(0, H * .5, 0), H * 1.16, .36, .1, false, 5.2)
+    if (view === 'face') shot(key, 128, 128, new THREE.Vector3(0, H - .16 * copy.body.head, 0), .44 * copy.body.head, .34, .08, false, 2.5); else if (view === 'big') shot(key, 400, 480, new THREE.Vector3(0, H * .5, 0), H * 1.16, .36, .1, false, 2.6)
     else if (view === 'head') shot(key, 160, 160, new THREE.Vector3(0, H - .19 * copy.body.head, 0), .56 * copy.body.head, .42, .12)
     else shot(key, 160, 160, new THREE.Vector3(0, H * .5, 0), H * 1.24, .42, .16)
     raw.anime = was; c.dispose()

@@ -11,13 +11,15 @@ export function mapCamera(o: Opts) {
   const two = () => { const [a, b] = [...P.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } }
   /** Joystik barmoq tekkan joyda paydo bo‘ladi, uzoqroq sursa o‘zi ergashadi. */
   const stick = (p: { x: number; y: number }) => { const dx = p.x - from.x, dy = p.y - from.y, l = Math.hypot(dx, dy), R = 52; if (l > R) from = { x: p.x - dx / l * R, y: p.y - dy / l * R }; o.onStick!(p.x - from.x, p.y - from.y, from) }
+  // Sichqoncha o‘yin ichida ushlab turilganda brauzer buni rad etadi: unda hodisalarni MouseLock o‘zi yetkazadi
+  const hug = (id: number) => { try { c.setPointerCapture(id) } catch { /* kerak emas */ } }
   const begin = (p: { x: number; y: number }) => { painting = true; late = null; o.onDown?.(p.x, p.y); o.onPaint?.(p.x, p.y) }
   const down = (e: PointerEvent) => {
     // Bosh barmoq joystikda turganda ikkinchi barmoq uni buzmaydi
     const pan = o.onStick && P.size === 1 && moved > 8 && e.pointerType === 'touch'
     if (o.onPick && P.size === 1 && e.pointerType === 'touch') { peek = { id: e.pointerId, ...xy(e), t: e.timeStamp }; }
-    if (pan) { side = { id: e.pointerId, ...xy(e), d: 0 }; c.setPointerCapture(e.pointerId); return }
-    c.setPointerCapture(e.pointerId); const p = xy(e); P.set(e.pointerId, p); moved = P.size > 1 ? 99 : 0; if (P.size === 1) { from = p; looking = e.button === 1 || e.pointerType === 'touch' && !!o.look?.(p.x, p.y) }
+    if (pan) { side = { id: e.pointerId, ...xy(e), d: 0 }; hug(e.pointerId); return }
+    hug(e.pointerId); const p = xy(e); P.set(e.pointerId, p); moved = P.size > 1 ? 99 : 0; if (P.size === 1) { from = p; looking = e.button === 1 || e.pointerType === 'touch' && !!o.look?.(p.x, p.y) }
     if (P.size === 2) { late = null; o.onStick?.(0, 0, from); if (painting) { painting = false; o.onUp?.() } const t = two(); pinch = t.d; mid = t; return }
     if (o.onHold && e.pointerType === 'mouse' && e.button !== 1) { hold = true; return o.onHold(p.x, p.y, true, e.button === 0) }
     if (P.size === 1 && e.button === 0 && o.paint?.()) { if (e.pointerType === 'touch') late = p; else begin(p) }

@@ -104,7 +104,7 @@ const ATTR: Main[] = ['kuch', 'chaqqon', 'aql'], HUE: Record<Main, string> = { k
 <style scoped>
 .panel-b, .bosh { position: relative; display: grid; place-items: center; overflow: hidden; background: rgb(12 17 14 / .6); color: var(--color-pale); }
 .panel-b { width: 32px; height: 32px; border-radius: 9px; }
-.panel-b:hover, .bosh:hover { background: var(--color-well-2); }
+.panel-b:hover, .bosh:hover, .panel-b.hov, .bosh.hov { background: var(--color-well-2); }
 .panel-b.on { background: var(--color-sun); color: var(--color-ink); }
 .panel-b > i, .bosh > i { position: absolute; inset: 0; display: grid; place-items: center; font: 600 13px/1 var(--font-sans); color: #fff; font-variant-numeric: tabular-nums; }
 .bosh { width: 66px; height: 66px; border-radius: 13px; align-content: center; }

@@ -6,7 +6,7 @@ import { setDetail, U } from './surface'
 
 export type Quality = 'auto' | 'low' | 'mid' | 'high'
 export interface Resolved { dpr: number; shadows: boolean; hi: boolean }
-export const isPhone = () => matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820
+export const isPhone = () => matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height, innerWidth, innerHeight) < 820
 export function resolveQuality(q: Quality): Resolved {
   if (q === 'auto') q = isPhone() ? 'low' : 'high'
   return { low: { dpr: 1.75, shadows: false, hi: false }, mid: { dpr: 2, shadows: false, hi: true }, high: { dpr: 2, shadows: true, hi: true } }[q]
