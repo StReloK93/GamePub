@@ -17,4 +17,4 @@ if errorlevel 1 (
   copy /y package-lock.json node_modules\ornatilgan.json >nul
 )
 node tools\oyna.mjs
-pause
+if errorlevel 1 pause

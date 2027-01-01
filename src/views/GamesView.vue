@@ -4,10 +4,12 @@ import { ref as keep } from 'vue'
 const page = keep<'home' | 'solo' | 'edit'>('home')
 </script>
 <script setup lang="ts">
-import { ChevronLeft, Copy, Play, Plus, Settings, Smartphone, Trash2, User, Users, Wrench } from '@lucide/vue'
+import { ChevronLeft, Copy, Download, Play, Plus, Power, Settings, Smartphone, Trash2, User, Users, Wrench } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import PhoneTest from '../components/PhoneTest.vue'
 import { canTel } from '../engine/device'
+import { OYNA, quit } from '../engine/saqla'
+import { ask, fresh, ILOVA, install, renew } from '../engine/ilova'
 import FullButton from '../components/FullButton.vue'
 import GIcon from '../components/GIcon.vue'
 import UiButton from '../components/UiButton.vue'
@@ -30,15 +32,17 @@ const start = (g: Game) => { s.data.current = g.id; s.ask() }
     <header class="relative flex items-center gap-2 px-3 py-3 lg:px-6 short:py-2">
       <template v-if="page !== 'home'"><UiButton small :icon="ChevronLeft" label="Bosh sahifa" @click="page = 'home'" /><h1 class="mr-auto truncate text-[22px] leading-none lg:text-[26px]">{{ page === 'solo' ? 'Yakka o‘yin' : 'Olamlar ustaxonasi' }}</h1></template><span v-else class="mr-auto" />
       <div v-if="page === 'home'" class="flex rounded-xl bg-edge/60 p-0.75" role="group" aria-label="Til"><button v-for="l in LANGS" :key="l.id" type="button" :lang="l.id" :title="l.name" :aria-label="l.name" :aria-pressed="LANG === l.id" class="h-8 w-9.5 rounded-[9px] text-[13px] font-semibold uppercase" :class="LANG === l.id ? 'bg-pick text-ink' : 'text-soft hover:text-pale'" @click="setLang(l.id)">{{ l.id }}</button></div>
-      <UiButton v-if="canTel()" small :icon="Smartphone" label="Telefon ko‘rinishi" @click="phone = true" /><FullButton small /><UiButton small :icon="Settings" label="Sozlamalar" @click="$emit('settings')" />
+      <UiButton v-if="canTel()" small :icon="Smartphone" label="Telefon ko‘rinishi" @click="phone = true" /><UiButton v-if="OYNA" small :icon="Power" label="O‘yinni yopish" @click="quit" /><FullButton v-else-if="!ILOVA" small /><UiButton small :icon="Settings" label="Sozlamalar" @click="$emit('settings')" />
     </header>
 
+    <p v-if="fresh" class="relative mx-3 flex items-center gap-3 self-end rounded-2xl bg-glass py-1.5 pr-1.5 pl-4 text-[15px] lg:mx-6">Yangi nusxa tayyor<UiButton small @click="renew">Yangilash</UiButton></p>
     <main v-if="page === 'home'" class="relative flex min-h-0 flex-1 flex-col justify-end px-5 pb-10 sm:items-start sm:justify-center sm:px-[9vw] sm:pb-[8vh] short:pb-4">
       <h1 class="mb-7 text-[44px] leading-[.95] font-semibold text-balance lg:mb-10 lg:text-[76px] short:mb-4 short:text-[36px]">O‘yin ustaxonasi</h1>
       <nav aria-label="Bosh menyu" class="flex w-full flex-col gap-2.5 sm:w-80">
         <button type="button" class="menyu bg-sun! text-ink!" @click="page = 'solo'"><User :size="24" aria-hidden="true" />Yakka o‘yin</button>
         <button type="button" class="menyu" @click="s.online = true"><Users :size="24" aria-hidden="true" />Multiplayer</button>
         <button type="button" class="mt-1 flex h-11 items-center gap-2 self-start px-1 text-[16px] text-soft hover:text-pale" @click="page = 'edit'"><Wrench :size="18" aria-hidden="true" />Olamlar ustaxonasi</button>
+        <button v-if="ask" type="button" class="flex h-11 items-center gap-2 self-start px-1 text-[16px] text-soft hover:text-pale" @click="install"><Download :size="18" aria-hidden="true" />Ilova qilib o‘rnatish</button>
       </nav>
     </main>
 

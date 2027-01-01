@@ -161,7 +161,7 @@ export class Sim {
       case 'make': return this.make(p, c.k)
       case 'pick': return this.pick(p, c.i)
       case 'dash': { const u = p.unit; if (!u || this.lanes || u.dead >= 0 || u.caught || p.dashCd > 0 || this.has.seek) return false; const l = Math.hypot(p.input.x, p.input.z); u.dx = l > .15 ? p.input.x / l : Math.sin(u.rot); u.dz = l > .15 ? p.input.z / l : Math.cos(u.rot); u.rot = Math.atan2(u.dx, u.dz); u.dash = .2; u.busy = 0; p.dashCd = DASH_CD; this.emit('dash', u, .1, undefined, { r: u.rot }); return true }
-      case 'home': { const u = p.unit; if (!u || u.dead >= 0 || !this.lanes || (p.recall <= 0 && (p.homeCd > 0 || !this.canTp(p)))) return false; if (c.c !== undefined) { const f = this.lanes.near(u.team, c.c); if (!f) return false; p.toFort = f.fort!.cell; if (p.recall <= 0) p.recall = 3; return true } p.toFort = -1; p.recall = p.recall > 0 ? 0 : 3; return true }
+      case 'home': { const u = p.unit; if (!u || u.dead >= 0 || !this.lanes || (p.recall <= 0 && (p.homeCd > 0 || !this.canTp(p)))) return false; if (c.c !== undefined) { const f = this.lanes.near(u.team, c.c); if (!f) return false; p.toFort = f.fort?.cell ?? this.cellAt(f.x, f.z); if (p.recall <= 0) p.recall = 3; return true } p.toFort = -1; p.recall = p.recall > 0 ? 0 : 3; return true }
       case 'cast': { const u = p.unit; return !!u?.kit && this.castKit(u, c.i, c.x !== undefined && c.z !== undefined ? { x: c.x, z: c.z } : undefined) }
       case 'learn': return !!p.unit?.kit && this.learn(p.unit, c.i)
       case 'want': p.want = c.id; return true

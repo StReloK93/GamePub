@@ -12,7 +12,7 @@ type Down = StartMsg | { k: 'lobby'; title: string; sided: string; chars: Charac
 type Up = { k: 'pick'; char: string; side: 0 | 1 } | { k: 'in'; x: number; z: number } | { k: 'cmd'; c: Cmd }
 const ERR: Record<string, string> = { none: 'Bunday xona yo‘q. Kodni tekshiring', full: 'Xona to‘lgan', started: 'O‘yin boshlanib bo‘lgan, tugashini kuting' }
 /** Havola orqali ochilgan bitta faylli nusxada server yo‘q. */
-export const canOnline = import.meta.env.MODE !== 'artifact'
+export const canOnline = !['artifact', 'pages'].includes(import.meta.env.MODE)
 
 export const useNet = defineStore('net', () => {
   const s = useStudio(), role = ref<'' | 'host' | 'guest'>(''), code = ref(''), lan = ref<string[]>([]), peers = ref<Peer[]>([]), error = ref(''), busy = ref(false)

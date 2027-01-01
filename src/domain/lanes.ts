@@ -72,7 +72,8 @@ export class Lanes {
   /** Jang boshlanganidan beri o‘tgan soniya */ get age() { return Math.max(0, this.s.time - this.ready) }
   soft(u: Unit) { return (this.calm.get(u.id) ? .25 : 1) * (1 + Math.max(0, this.age / 60 - this.T.wear[0]) * this.T.wear[1]) }
   /** Jamoaning c katakka eng yaqin turgan binosi: ko‘chish uchun. */
-  near(team: number, c: number) { const p = this.s.center(c); let b: Unit | null = null, bd = 9; for (const u of this.forts) if (u.team === team && u.dead < 0) { const d = Math.hypot(u.x - p.x, u.z - p.z); if (d < bd) { bd = d; b = u } } return b }
+  /** Ko‘chish: shu katakka eng yaqin o‘z binosi yoki yo‘ldagi askari. */
+  near(team: number, c: number) { const p = this.s.center(c); let b: Unit | null = null, bd = 1e9; for (const u of this.s.units) if (u.team === team && u.dead < 0 && (u.fort || u.ai === 'lane')) { const d = Math.hypot(u.x - p.x, u.z - p.z); if (d < bd) { bd = d; b = u } } return b }
   shield(side: 0 | 1) { if (this.glyphCd[side] > 0) return false; this.glyph[side] = 5; this.glyphCd[side] = this.T.glyph; for (const u of this.forts) if (u.team === side && u.dead < 0) this.s.emit('heal', u, .4, '#8fd0ff', { by: -1, s: 1.4 }); return true }
   /** Raqib qahramon qahramonimizni ursa, yaqin minora unga o‘tadi. */
   alarm(src: Unit, u: Unit) { for (const f of this.forts) if (f.team === u.team && f.dead < 0 && f.fort!.range && Math.hypot(src.x - f.x, src.z - f.z) < f.fort!.range) { if (f.prey !== src) f.goal = 0; f.prey = src; f.hold = 2.5 } }

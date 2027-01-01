@@ -2,8 +2,6 @@
 export const TEL = new URLSearchParams(location.search).has('tel')
 /** Shu kompyuterda sinov oynasini ochish mumkinmi: havoladagi yagona faylda ichki oyna ishlamaydi. */
 export const canTel = () => !TEL && import.meta.env.MODE !== 'artifact' && matchMedia('(any-pointer: fine)').matches && innerWidth >= 1024
-/** Dastur oynasi (tools/oyna.mjs) butun ekranni egallaydi: brauzer ochiq turgan bo‘lsa, --start-maximized ishlamaydi. */
-if (new URLSearchParams(location.search).has('oyna')) try { moveTo(0, 0); resizeTo(screen.availWidth, screen.availHeight) } catch { /* oddiy oynada ruxsat yo‘q */ }
 if (TEL) {
   const real = matchMedia.bind(window), FORCE: Record<string, boolean> = { '(pointer: coarse)': true, '(pointer: fine)': false, '(any-pointer: fine)': false, '(hover: hover)': false }
   window.matchMedia = q => { const m = real(q); return q in FORCE ? new Proxy(m, { get: (t, k) => { if (k === 'matches') return FORCE[q]; const v = Reflect.get(t, k); return typeof v === 'function' ? v.bind(t) : v } }) : m }

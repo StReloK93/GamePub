@@ -38,6 +38,8 @@ import { whenReady } from '../engine/models'
 import { fitMap, mapCamera } from '../engine/mapCamera'
 import { MouseLock } from '../engine/mouseLock'
 import { stage } from '../engine/stage'
+import { ILOVA } from '../engine/ilova'
+import { OYNA, TUT } from '../engine/saqla'
 import { ST } from '../engine/style'
 import { music, play, setCombo } from '../engine/sound'
 import { assetThumb, characterThumb } from '../engine/thumbs'
@@ -94,13 +96,15 @@ let dress: (() => GameScene) | undefined
 watch(() => ST.anime, () => { if (scene && dress) { scene.dispose(); scene = dress() } })
 let fitted = 0, sent: Fx[] = [], sendT = 0, snaps = 0, ended = false, lastIn = '', dirty = true
 /** Xarita chetida ekranning yarmi bo‘sh qolmasin: kamera biroz o‘rtaga suriladi. */
+/** O‘yin boshidagi kamera kengligi: yaqinlashtirish chegarasi shundan olinadi */
+let z0 = 11
 const look2 = (u: { x: number; z: number }) => { const m = sim.value!.map; const k = Math.min(.26, (stage.w < stage.h ? 1.6 : 2.6) / Math.max(1, Math.hypot(m.w / 2 - u.x, m.h / 2 - u.z))); return { x: u.x + (m.w / 2 - u.x) * k, z: u.z + (m.h / 2 - u.z) * k + (pc.value ? stage.size * .125 : 0) } }
 const mine = () => sim.value!.players[me], unit = () => mine()?.unit ?? null
 /** O‘yinchining har bir amali shu yerdan o‘tadi: yakka o‘yinda darhol, mehmonda xona egasiga yuboriladi. */
 function act(c: Cmd) { if (guest) { net.up({ k: 'cmd', c }); return true } const ok = sim.value!.command(me, c); if (!ok) play('no'); sync(); return ok }
 function fit() {
   const S = sim.value!, m = S.map; fitMap(m.w, m.h, !unit(), { bottom: !S.towerSet.length ? 0 : stage.h < 460 ? 60 : 165, left: 0 }, m.flat)
-  const u = unit(); if (u) { stage.size = Math.min(12.8, Math.max(8.2, 6.3 * stage.h / stage.w)) * (!sim.value!.map.flat ? 1 : pc.value ? 1.34 : 1.2); const v = look2(u); stage.target.set(v.x, u.y + .4, v.z) }
+  const u = unit(); if (u) { stage.size = Math.min(12.8, Math.max(8.2, 6.3 * stage.h / stage.w)) * (!sim.value!.map.flat ? 1 : pc.value ? 1.34 : 1.2); z0 = stage.size; const v = look2(u); stage.target.set(v.x, u.y + .4, v.z) }
 }
 /** Yulduzlar: yutsa bitta, qancha sog‘ qolsa shuncha ko‘p. */
 function finish() {
@@ -137,7 +141,7 @@ const eyed = ref(-1), eyedOn = computed(() => { void hud.tick; const u = eyed.va
 const panel = ref<InstanceType<typeof LanesHud>>(), store = ref<InstanceType<typeof LanesShop>>()
 const lanes = computed(() => !!sim.value?.lanes), pc = computed(() => lanes.value && wideMap), fine = matchMedia('(any-pointer: fine)').matches, mouse = computed(() => pc.value && fine), tapM = computed(() => mouse.value || s.control === 'tap'), aiming = ref(-1), freeCam = ref(false), whither = ref(false), KEYS = computed(() => tapM.value ? ['Q', 'W', 'E', 'R'] : ['Q', 'E', 'R', 'F']); let ptr = { x: 0, y: 0, on: false }
 /** Ekran chetidan surish: sichqoncha panel yoki tugma ustida bo‘lsa ham ishlaydi. */
-const edge = { x: 0, y: 0, on: false }, edgeMove = (e: PointerEvent) => { edge.x = e.clientX; edge.y = e.clientY; edge.on = e.pointerType === 'mouse' }, edgeOut = () => { edge.on = false }
+const edge = { x: 0, y: 0, on: false }, edgeMove = (e: PointerEvent) => { edge.x = e.clientX; edge.y = e.clientY; edge.on = e.pointerType === 'mouse' }, edgeOut = () => { if (!TUT) edge.on = false }
 const spellAt = (i: number) => { const u = unit(); return u?.kit ? sim.value!.magic.spell(u, i) : undefined }, skillAt = (i: number) => { const u = unit(); return u ? kitOf(u.def).skills[i] : undefined }, spotAt = (x: number, y: number) => { const r = stage.ray(x, y); return pickPoint(sim.value!.map, r.origin, r.direction) }
 /** Nega ishlamaganini aytadi: mana kammi, tayyor emasmi, uzoqmi. */
 function castNow(i: number, at?: { x: number; z: number }) {
@@ -153,16 +157,17 @@ function loose(i: number, fire: boolean) { const a = scene?.aim; if (scene) scen
 function learn(i: number) { if (act({ t: 'learn', i })) play('power') }
 /** Hujum buyrug‘i (A): keyingi chap bosish nishonni yoki yurib boriladigan joyni tanlaydi. raid – yo‘lda uchragan raqib bilan jang qilib boriladigan joy. */
 const armedA = ref(false); let raid: { x: number; z: number } | null = null, raidT = 0
-watch([armedA, aiming], () => point())
+watch([armedA, aiming], () => { if (armedA.value || aiming.value >= 0) whither.value = false; point() }); watch(whither, w => { if (w) { armedA.value = false; aiming.value = -1; if (scene) scene.aim = null } point() })
 const CUR = (svg: string, x: number, y: number, or: string) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' fill='none' stroke-linecap='round'>${svg}</svg>`)}") ${x} ${y}, ${or}`
 const ring = (c: string) => CUR(['#0c110e|5', c + '|2.4'].map(q => { const [k, w] = q.split('|'); return `<g stroke='${k}' stroke-width='${w}'><circle cx='16' cy='16' r='9'/><path d='M16 2v8M16 22v8M2 16h8M22 16h8'/></g>` }).join(''), 16, 16, 'crosshair')
 const arrow = (c: string) => CUR(`<path d='M5 3l6 21 4.4-8.6L24 11z' fill='${c}' stroke='#0c110e' stroke-width='2' stroke-linejoin='round'/>`, 5, 3, 'default')
 const curEl = ref<HTMLElement>(), tipEl = ref<HTMLElement>(); let lock: MouseLock | undefined
-const CURS = { hit: ring('#ff6a50'), aim: ring('#c4dd84'), foe: arrow('#ff6a50'), plain: arrow('#f2f5ea') }
+const gate = CUR([`<ellipse cx='16' cy='21' rx='12' ry='6' stroke='#0c110e' stroke-width='5'/><path d='M16 3v14M10 12l6 6 6-6' stroke='#0c110e' stroke-width='6' stroke-linejoin='round'/>`, `<ellipse cx='16' cy='21' rx='12' ry='6' stroke='#6fd0ff' stroke-width='2.4'/><path d='M16 3v14M10 12l6 6 6-6' stroke='#e6f7ff' stroke-width='2.8' stroke-linejoin='round'/>`].join(''), 16, 21, 'crosshair')
+const CURS = { tp: gate, hit: ring('#ff6a50'), aim: ring('#c4dd84'), foe: arrow('#ff6a50'), plain: arrow('#f2f5ea') }
 /** Sichqoncha ko‘rinishi: hujum nishoni, mahorat mo‘ljali, raqib ustida qizil. */
-function point(foe = false, item = false) { const c = armedA.value ? CURS.hit : aiming.value >= 0 ? CURS.aim : mouse.value ? foe ? CURS.foe : CURS.plain : foe || item ? 'pointer' : ''; if (stage.canvas.style.cursor !== c) stage.canvas.style.cursor = c; const m = /^url\("(.+?)"\) (\d+) (\d+)/.exec(c), q = curEl.value?.style; if (m && q) { q.backgroundImage = `url("${m[1]}")`; q.margin = `-${m[3]}px 0 0 -${m[2]}px` } }
-/** Sichqoncha qachon o‘yin ichida ushlab turiladi: jang ketayotganda. Pauza, natija va qahramon tanlashda erkin. */
-const tight = computed(() => mouse.value && s.data.settings.lock !== false && !paused.value && !hud.result && !draft.value.length && !!sim.value)
+function point(foe = false, item = false) { const c = whither.value && mouse.value ? CURS.tp : armedA.value ? CURS.hit : aiming.value >= 0 ? CURS.aim : mouse.value ? foe ? CURS.foe : CURS.plain : foe || item ? 'pointer' : ''; if (stage.canvas.style.cursor !== c) stage.canvas.style.cursor = c; const m = /^url\("(.+?)"\) (\d+) (\d+)/.exec(c), q = curEl.value?.style; if (m && q) { q.backgroundImage = `url("${m[1]}")`; q.margin = `-${m[3]}px 0 0 -${m[2]}px` } }
+/** Sichqoncha qachon o‘yin ichida ushlab turiladi: qahramon tanlash va jangda, pauza va natijada erkin. TUT bo‘lsa, buni Windows yordamchisi doim qiladi. */
+const tight = computed(() => mouse.value && !TUT && s.data.settings.lock !== false && !paused.value && !hud.result && !!sim.value)
 watch(tight, t => { if (t) lock?.ask(ptr0.x, ptr0.y); else lock?.free() }); const ptr0 = { x: innerWidth / 2, y: innerHeight / 2 }
 const grabMouse = (e: PointerEvent) => { if (!e.isTrusted || e.pointerType !== 'mouse') return; ptr0.x = e.clientX; ptr0.y = e.clientY; if (tight.value) lock?.ask(e.clientX, e.clientY) }
 function nearFoe(R: number) { const u = unit()!, S = sim.value!; let t: Sim['units'][0] | null = null, bd = R; for (const e of S.units) if (e.team !== mine().side && e.dead < 0 && (e.team !== 2 || e.prey) && S.shows(u, mine().side, e) && (!e.fort || S.lanes!.open(e))) { const d = Math.hypot(e.x - u.x, e.z - u.z) - (e.kit ? 1.5 : 0) + (e.fort ? 1 : 0); if (d < bd) { bd = d; t = e } } return t }
@@ -175,17 +180,20 @@ function raiding(dt: number) {
 }
 const halted = () => { raid = null; armedA.value = false; walker.stop(); act({ t: 'want', id: -1 }) }
 function hitNow() { const u = unit(), S = sim.value!; if (!u || u.dead >= 0) return; if (mouse.value) { aiming.value = -1; armedA.value = !armedA.value; return } act({ t: 'hit' }); if (!tapM.value) return; const r = isRanged(u.def) ? 4.6 : 1.3; let t: Sim['units'][0] | null = null, bd = 6; for (const e of S.units) if (e.team !== mine().side && e.dead < 0 && S.shows(u, mine().side, e) && (!e.fort || S.lanes!.open(e))) { const d = Math.hypot(e.x - u.x, e.z - u.z) - (e.kit ? 2 : 0) + (e.fort ? 1 : 0); if (d < bd) { bd = d; t = e } } if (t && bd > r) { act({ t: 'want', id: t.id }); walker.chase(t.id, r * .85) } }
-function homeTo(x: number, z: number) { const S = sim.value!; whither.value = false; raid = null; walker.stop(); if (!act({ t: 'home', c: S.cellAt(x, z) })) s.say('O‘z binongizni tanlang') }
+/** Ko‘chish kursori yoqilganda T yana bosilsa yoki tugmadan: o‘z qo‘rg‘oniga. */
+const homeBase = () => { whither.value = false; raid = null; walker.stop(); act({ t: 'home' }) }
+/** Bosilgan joyga eng yaqin o‘z minorasi, binosi yoki askari yoniga ko‘chadi. */
+function homeTo(x: number, z: number) { const S = sim.value!; whither.value = false; raid = null; walker.stop(); if (!act({ t: 'home', c: S.cellAt(Math.max(.5, Math.min(S.map.w - .5, x)), Math.max(.5, Math.min(S.map.h - .5, z))) })) s.say('Ko‘chib bo‘lmadi') }
 const eye = () => { freeCam.value = false }
 function goHome() {
-  if (lanes.value && hud.recall <= 0) { if (hud.homeCd) return s.say(`${hud.homeCd} soniyadan keyin tayyor bo‘ladi`); if (!whither.value && !sim.value!.canTp(mine())) return s.say('Ko‘chish o‘rami yo‘q, do‘kondan oling'); whither.value = !whither.value; return } walker.stop(); if (!act({ t: 'home' })) s.say(`${hud.homeCd} soniyadan keyin tayyor bo‘ladi`) }
+  if (lanes.value && hud.recall <= 0) { if (hud.homeCd) return s.say(`${hud.homeCd} soniyadan keyin tayyor bo‘ladi`); if (!whither.value && !sim.value!.canTp(mine())) return s.say('Ko‘chish o‘rami yo‘q, do‘kondan oling'); if (whither.value) return homeBase(); whither.value = true; return } walker.stop(); if (!act({ t: 'home' })) s.say(`${hud.homeCd} soniyadan keyin tayyor bo‘ladi`) }
 /** Uch yo‘l: sarflanadigan va bosiladigan buyumlar. Kompyuterda sichqoncha turgan joyga. */
 function use(id: UseId) { if (act({ t: 'sip', id })) return; const n = mine().stock[id]; s.say(!n ? 'Qolmagan, do‘kondan oling' : id === 'ward' ? 'Yaqinda fonus bor' : id === 'mana' ? 'Mana to‘la yoki shisha hali ishlayapti' : 'Jon to‘la yoki shisha hali ishlayapti') }
 function useBag(i: number, key = false) { const d = sim.value!.lib.get(mine().items[i] ?? ''), at = key && pc.value && ptr.on ? spotAt(ptr.x, ptr.y) ?? undefined : undefined; if (!d?.act || d.act === 'kochish') return; if (!act({ t: 'use', i, x: at?.x, z: at?.z })) s.say((mine().useCd[d.id] ?? 0) > 0 ? `${d.name} hali tayyor emas` : 'Yaqinda nishon yo‘q') }
 function sip() { if (lanes.value) return use('heal'); if (!act({ t: 'sip' })) s.say(!hud.potions ? 'Shisha qolmagan, do‘kondan oling' : 'Joningiz to‘la') }
 function skill() { if (hud.spin <= 0 && !hud.caught && !act({ t: 'spin' })) s.say(hud.skill === 'blink' ? 'U tomonda sakraydigan bo‘sh joy yo‘q' : 'Yaqinda dushman yo‘q') }
 /** Kichik xaritadan: qahramon yuradi, qahramonsiz o‘yinda kamera boradi. */
-function fly(x: number, z: number, left = false) { const S = sim.value!, u = unit(); if (u && mouse.value && armedA.value && left) { armedA.value = false; raid = { x, z }; raidT = 0; return } if (lanes.value && (left || !pc.value)) { freeCam.value = true; stage.target.x = x; stage.target.z = z; return } if (!u) { stage.target.x = x; stage.target.z = z; return } if (u.dead >= 0 || u.caught || !tapM.value) return; raid = null; walker.go(S.map, u, { x, z }, S.blocked); const e = walker.path.at(-1); if (e) scene!.mark({ ...e, y: S.groundAt(e.x, e.z) }, false) }
+function fly(x: number, z: number, left = false) { const S = sim.value!, u = unit(); if (whither.value) { if (left || !mouse.value) homeTo(x, z); else whither.value = false; return } if (u && mouse.value && armedA.value && left) { armedA.value = false; raid = { x, z }; raidT = 0; return } if (lanes.value && (left || !pc.value)) { freeCam.value = true; stage.target.x = x; stage.target.z = z; return } if (!u) { stage.target.x = x; stage.target.z = z; return } if (u.dead >= 0 || u.caught || !tapM.value) return; raid = null; walker.go(S.map, u, { x, z }, S.blocked); const e = walker.path.at(-1); if (e) scene!.mark({ ...e, y: S.groundAt(e.x, e.z) }, false) }
 /** Boshqa o‘yinlar natijasi: daraja, buyumlar va eng ko‘p yenggan minoralar. */
 const stats = computed(() => { const S = sim.value; if (!S || !hud.result) return []; const p = mine(), L: [string, string | number][] = []; if (p?.unit && !S.has.seek) { if (hud.need) L.push(['Daraja', hud.rank + 1]); L.push(['Zarba', Math.round(p.unit.dmg)], ['Jon', Math.round(p.unit.max)]); if (hasShop.value) L.push(['Oltin', hud.gold], ['Buyumlar', p.items.length]) } const by = new Map<string, [number, number]>(); for (const t of S.towers) { const q = by.get(t.def.name) ?? [0, 0]; by.set(t.def.name, [q[0] + 1, q[1] + t.kills]) } for (const [k, v] of [...by].sort((a, b) => b[1][1] - a[1][1]).slice(0, 6)) L.push([`${k} ×${v[0]}`, v[1]]); return L })
 const canPick = computed(() => !!sim.value?.towerSet.length && !s.stress && (sim.value.players[me]?.side ?? 0) === 0)
@@ -243,8 +251,8 @@ function hold(x: number, y: number, first: boolean, left = false) {
   const S = sim.value!, c = canPick.value ? scene!.map.pick(S.map, stage.ray(x, y)) : -1
   if (mouse.value) {
     // DotA dagidek: chap tugma tanlaydi yoki nishonni tasdiqlaydi, o‘ng tugma yuradi, uradi yoki nishonni bekor qiladi
-    if (left) { if (!first) return; if (armedA.value) strikeAt(x, y); else if (aiming.value >= 0) castNow(aiming.value, spotAt(x, y) ?? undefined); else peek(x, y); return }
-    if (first && (armedA.value || aiming.value >= 0)) { armedA.value = false; aiming.value = -1; scene!.aim = null; skipHold = true; return }
+    if (left) { if (!first) return; if (whither.value) { const q = spotAt(x, y); if (q) homeTo(q.x, q.z) } else if (armedA.value) strikeAt(x, y); else if (aiming.value >= 0) castNow(aiming.value, spotAt(x, y) ?? undefined); else peek(x, y); return }
+    if (first && (armedA.value || aiming.value >= 0 || whither.value)) { whither.value = false; armedA.value = false; aiming.value = -1; scene!.aim = null; skipHold = true; return }
     if (first) skipHold = false; else if (skipHold) return
     if (first) { holdAt = null; go(x, y); holdT = .15 } else holdAt = { x, y }
     return
@@ -260,7 +268,7 @@ function hover(x: number, y: number) {
   if (!unit()) return; const t = under(x, y); scene!.hover = t.foe?.id ?? -1; point(!!t.foe && (t.foe.team !== mine().side || armedA.value), t.item >= 0)
 }
 function tap(x: number, y: number, isMouse = false) {
-  const S = sim.value!; if (S.result || (mouse.value && isMouse)) return; if (aiming.value >= 0) return castNow(aiming.value, spotAt(x, y) ?? undefined)
+  const S = sim.value!; if (S.result || (mouse.value && isMouse)) return; if (whither.value) { const q = spotAt(x, y); if (q) homeTo(q.x, q.z); return } if (aiming.value >= 0) return castNow(aiming.value, spotAt(x, y) ?? undefined)
   if (unit() && !armed.value) { const c = canPick.value ? S.towerAt(scene!.map.pick(S.map, stage.ray(x, y))) : null; sel.value = null; cell.value = -1; if (!c) { mark(); sync(); if (!isMouse) go(x, y); return } }
   if (!canPick.value) return
   const c = scene!.map.pick(S.map, stage.ray(x, y)), t = S.towerAt(c); sel.value = null
@@ -314,7 +322,7 @@ function frame(dt: number) {
     dirty ||= S.mapDirty; sent.push(...S.fx); if ((sendT += dt) > .075) { sendT = 0; const full = dirty || snaps++ % 20 === 0; dirty = false; net.toAll({ k: 'snap', d: S.snapshot(full), fx: sent.slice(-40) }); sent = [] }
   }
   stage.slack = pc.value ? stage.size * .24 : 0
-  if (pc.value && !paused.value && !halt.value) { const E = 12, A = (k: string) => +keys.has('Arrow' + k), on = edge.on && !whither.value, ex = (on ? edge.x < E ? -1 : edge.x > stage.w - E ? 1 : 0 : 0) || (tapM.value ? A('Right') - A('Left') : 0), ey = (on ? edge.y < E ? -1 : edge.y > stage.h - E ? 1 : 0 : 0) || (tapM.value ? A('Down') - A('Up') : 0); if (ex || ey) { freeCam.value = true; stage.pan(-ex * stage.h * .9 * dt, -ey * stage.h * .9 * dt, S.map.w, S.map.h) } }
+  if (pc.value && !paused.value && !halt.value) { const E = 12, A = (k: string) => +keys.has('Arrow' + k), on = edge.on, ex = (on ? edge.x < E ? -1 : edge.x > stage.w - E ? 1 : 0 : 0) || (tapM.value ? A('Right') - A('Left') : 0), ey = (on ? edge.y < E ? -1 : edge.y > stage.h - E ? 1 : 0 : 0) || (tapM.value ? A('Down') - A('Up') : 0); if (ex || ey) { freeCam.value = true; stage.pan(-ex * stage.h * .9 * dt, -ey * stage.h * .9 * dt, S.map.w, S.map.h) } }
   const u = unit(); if (u && !freeCam.value) { const k = 1 - Math.exp(-dt * 6); const v = look2(u); stage.target.x += (v.x - stage.target.x) * k; stage.target.z += (v.z - stage.target.z) * k; stage.target.y += (u.y + .4 - stage.target.y) * k }
   if (S.result && !ended) { ended = true; sync(); finish(); music('off'); play(hud.result === 'lose' ? 'lose' : 'win') } else if (!S.result) music(s.stress ? 'off' : S.lanes ? 'tale' : S.has.seek ? 'sneak' : S.day < .5 ? 'night' : S.enemies ? 'battle' : 'calm')
   for (const f of S.fx) if (f.type === 'die' && (S.has.gold || S.has.shop && f.by === me) && f.s !== 9) loot('coin', 'gold', f.x, f.y, f.z); else if (f.type === 'coin') loot('chest', 'gems', f.x, f.y, f.z)
@@ -362,7 +370,7 @@ onMounted(() => {
   if (guest) net.on.snap = (d, fx) => { sim.value!.apply(d); sim.value!.fx.push(...fx) }
   else if (online) { net.on.input = (i, x, z) => { const p = sim.value!.players[i]; if (p) p.input = { x, z } }; net.on.cmd = (i, c) => sim.value!.command(i, c); net.on.left = i => { const p = sim.value!.players[i]; if (p) { p.input = { x: 0, z: 0 }; p.gone = true } } }
   const hero = !!unit()
-  cam = mapCamera({ size: () => [sim.value!.map.w, sim.value!.map.h], onTap: (x, y, mouse) => { holdAt = null; tap(x, y, mouse) }, onHover: hover, onHold: hero ? hold : undefined, onPick: hero ? peek : undefined, look: x => lanes.value && (tapM.value || x > stage.w * .5), onLook: () => { if (lanes.value) freeCam.value = true }, onRelease: () => { holdAt = null }, keys: !hero, onStick: hero ? (dx, dy, at) => { if (tapM.value) { stick.x = stick.y = 0; return } stick.ax = at.x; stick.ay = at.y; const l = Math.hypot(dx, dy), k = l > 8 ? Math.min(1, l / 46) / l : 0; if (k && !stick.x && !stick.y) freeCam.value = false; stick.x = dx * k; stick.y = -dy * k } : undefined })
+  cam = mapCamera({ range: () => hero && lanes.value ? [z0 * .6, z0 * 1.35] : hero ? [4, Math.max(z0 * 1.9, 18)] : [4, 62], size: () => [sim.value!.map.w, sim.value!.map.h], onTap: (x, y, mouse) => { holdAt = null; tap(x, y, mouse) }, onHover: hover, onHold: hero ? hold : undefined, onPick: hero ? peek : undefined, look: x => lanes.value && (tapM.value || x > stage.w * .5), onLook: () => { if (lanes.value) freeCam.value = true }, onRelease: () => { holdAt = null }, keys: !hero, onStick: hero ? (dx, dy, at) => { if (tapM.value) { stick.x = stick.y = 0; return } stick.ax = at.x; stick.ay = at.y; const l = Math.hypot(dx, dy), k = l > 8 ? Math.min(1, l / 46) / l : 0; if (k && !stick.x && !stick.y) freeCam.value = false; stick.x = dx * k; stick.y = -dy * k } : undefined })
   lock = mouse.value ? new MouseLock(curEl.value!, tipEl.value!, () => { edge.on = false; if (tight.value && !online) paused.value = true }, () => point()) : undefined; addEventListener('pointerdown', grabMouse, true); addEventListener('pointermove', edgeMove); document.documentElement.addEventListener('pointerleave', edgeOut); point(); addEventListener('keydown', kd); addEventListener('keyup', ku); document.addEventListener('visibilitychange', hide)
 })
 onBeforeUnmount(() => { lock?.dispose(); removeEventListener('pointerdown', grabMouse, true); drop(); clearTimeout(bt); stage.canvas.style.cursor = ''; net.on.snap = net.on.input = net.on.cmd = net.on.left = undefined; stage.onFrame = null; stage.still = false; cam.dispose(); scene?.dispose(); stage.light(1); stage.adaptive = true; stage.slack = 0; removeEventListener('pointermove', edgeMove); document.documentElement.removeEventListener('pointerleave', edgeOut); removeEventListener('keydown', kd); removeEventListener('keyup', ku); document.removeEventListener('visibilitychange', hide) })
@@ -391,13 +399,13 @@ const ok = computed(() => bench.res.filter(r => r.fps >= 45).at(-1)?.n ?? 0)
         </div>
       </div><span v-else />
       <div class="flex shrink-0 flex-col items-end gap-1.5">
-        <div class="pointer-events-auto flex items-center gap-1.5"><b v-if="sim?.has.team" class="chip text-[20px]! tabular-nums" aria-label="Hisob"><span class="text-[#8fc0dd]">{{ hud.a }}</span>:<span class="text-[#f08a74]">{{ hud.b }}</span></b><UiButton v-if="!s.stress && !online && !hud.hpMax" small label="Tezlik" @click="faster"><span class="tabular-nums">{{ speed }}×</span></UiButton><FullButton small /><UiButton v-if="!s.stress && !online" small :icon="paused ? Play : Pause" :label="paused ? 'Davom etish' : 'To‘xtatib turish'" @click="paused = !paused" /><UiButton v-else small :icon="X" label="O‘yindan chiqish" @click="leave" /></div>
+        <div class="pointer-events-auto flex items-center gap-1.5"><b v-if="sim?.has.team" class="chip text-[20px]! tabular-nums" aria-label="Hisob"><span class="text-[#8fc0dd]">{{ hud.a }}</span>:<span class="text-[#f08a74]">{{ hud.b }}</span></b><UiButton v-if="!s.stress && !online && !hud.hpMax" small label="Tezlik" @click="faster"><span class="tabular-nums">{{ speed }}×</span></UiButton><FullButton v-if="!OYNA && !ILOVA" small /><UiButton v-if="!s.stress && !online" small :icon="paused ? Play : Pause" :label="paused ? 'Davom etish' : 'To‘xtatib turish'" @click="paused = !paused" /><UiButton v-else small :icon="X" label="O‘yindan chiqish" @click="leave" /></div>
         <MiniMap v-if="sim && !s.stress && !pc && s.data.settings.mini !== false" ref="mini" :key="sim.game.id + starts + low" :sim="sim" :me="me" :w="wideMap ? 160 : lanes && !low ? 104 : 86" :view="lanes" @go="(x, z) => lanes || wideMap || !hud.hpMax ? fly(x, z) : (big = true)" />
       </div>
     </div>
     <LanesHud ref="panel" v-if="sim && lanes && !hud.result" :sim="sim" :me="me" :n="hud.tick" :hud="hud" :pc="pc" :keys="KEYS" :aiming="aiming" :armed="armedA" :free="freeCam" :mart="mart" @mart="v => (mart = v)" @cast="castBtn" @aim="aimAt" @loose="loose" @learn="learn" @hit="hitNow" @stop="halted" @shop="openShop" @sip="use" @use="i => useBag(i)" @home="goHome" @glyph="act({ t: 'glyph' })" @rebuy="act({ t: 'rebuy' })" @auto="act({ t: 'auto', on: !mine().auto })" @buy="buy(hud.tip.buy)" @eye="eye"><template #map><MiniMap ref="mini" :key="sim.game.id + starts" :sim="sim" :me="me" :w="172" view @go="fly" /></template></LanesHud>
-    <!-- Qaysi binoga ko‘chishni xaritadan tanlaydi -->
-    <div v-if="whither && sim && !hud.result" class="absolute inset-0 z-8 grid place-items-center content-center gap-3 bg-edge/65" @pointerdown="whither = false"><b class="px-4 text-center text-[20px] outlined">Qaysi binongizga ko‘chasiz?</b><MiniMap ref="mini2" :sim="sim" :me="me" :w="bigW" @go="homeTo" /><UiButton @pointerdown.stop @click="whither = false; walker.stop(); act({ t: 'home' })">Qo‘rg‘onga qaytish</UiButton></div>
+    <!-- Ko‘chish: xarita ochilmaydi, bosilgan joyga eng yaqin o‘z minorasi yoki askari tanlanadi -->
+    <div v-if="whither && sim && !hud.result" class="pointer-events-none absolute inset-x-0 top-[17dvh] z-8 flex flex-col items-center gap-2 px-4"><b class="text-center text-[17px] outlined">Qayerga ko‘chasiz? Joyni bosing</b><div class="pointer-events-auto flex gap-2"><UiButton small @pointerdown.stop @click="homeBase()">Qo‘rg‘onga</UiButton><UiButton small :icon="X" label="Bekor qilish" @pointerdown.stop @click="whither = false" /></div></div>
     <!-- Telefonda kichik xarita bosilsa kattalashadi, unda borar joy aniq tanlanadi -->
     <div v-if="big && sim && !hud.result" class="absolute inset-0 z-8 grid place-items-center bg-edge/55" @pointerdown="big = false"><MiniMap ref="mini2" :sim="sim" :me="me" :w="bigW" @go="(x, z) => { fly(x, z); big = false }" /></div>
     <!-- Boshliq joni -->

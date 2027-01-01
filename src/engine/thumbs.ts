@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { reactive, toRaw } from 'vue'
 import type { AssetDef, CharacterDef, GameMap } from '../domain/types'
+import { starterCharacters } from '../domain/characters'
 import { CrowdBatch } from './batch'
 import { arrived, isReady, whenReady } from './models'
 import { propParts } from './parts'
@@ -56,7 +57,12 @@ export function flushThumbs() {
 const FACE: Record<string, [number, number, number]> = { orc: [.3, .2, .62], trol: [.44, .3, .8], buqa: [.28, .22, .8], bori: [.26, .32, .66], robot: [.18, .05, .6], gladiator: [.28, 0, .58], ronin: [.2, 0, .5], 'mitti-shoh': [.2, .05, .52] }
 /** face va big: qahramon tanlashdagi tiniq yuz va bo‘y-basti (anime uslubisiz) */
 export type CharView = 'full' | 'head' | 'body' | 'face' | 'big'
+/** Tayyor yuzlar (tools/yuzlar.mjs): qahramon tanlash oynasi kutmasdan ochiladi. Model, rang yoki gavda o‘zgartirilgan bo‘lsa, rasm joyida chiziladi. */
+const YUZ = import.meta.glob<string>('../assets/yuzlar/*.webp', { eager: true, import: 'default' }), sameFace = (c: CharacterDef) => JSON.stringify([c.model, c.body, c.colors])
+let ready: Map<string, string> | undefined
+const baked = (d: CharacterDef) => { if (new URLSearchParams(location.search).has('chiz')) return undefined; ready ??= new Map(starterCharacters().flatMap(c => { const u = YUZ[`../assets/yuzlar/${c.id}.webp`]; return u ? [[sameFace(c), u]] : [] })); return ready.get(sameFace(d)) }
 export function characterThumb(d: CharacterDef, view: CharView = 'full') {
+  if (view === 'face' && d.model) { const u = baked(d); if (u) return u }
   const clear = view === 'face' || view === 'big', key = 'c' + (clear ? '' : ST.anime) + view + JSON.stringify([d.model, d.race, d.hair, d.beard, d.hat, d.outfit, d.weapon, d.offhand, d.back, d.body, d.colors])
   const copy: CharacterDef = JSON.parse(JSON.stringify(d)); if (view === 'face') copy.weapon = copy.offhand = 'none'
   return request(key, () => {

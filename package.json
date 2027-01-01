@@ -7,6 +7,7 @@
     "dev": "vite --host",
     "start": "node server/index.mjs",
     "build": "vue-tsc --noEmit && vite build",
+    "build:pages": "vite build --mode pages",
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest run"
   },

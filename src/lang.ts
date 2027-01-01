@@ -1,5 +1,6 @@
 import en from './lang/en.json'
 import ru from './lang/ru.json'
+import { share } from './engine/saqla'
 /** Dastur tili. Kod o‘zbekcha yozilgan; inglizchasi src/lang/en.json da, ruschasi ru.json da, $t ni tools/til.mjs yig‘ish paytida qo‘yadi. */
 export type Lang = 'en' | 'uz' | 'ru'
 const KEY = 'oyin-ustaxonasi-til', EN = en as Record<string, string>, RU = ru as Record<string, string>
@@ -8,7 +9,7 @@ export const LANG = read(), DICT = LANG === 'ru' ? RU : EN
 export const LANGS: { id: Lang; name: string }[] = [{ id: 'uz', name: 'O‘zbekcha' }, { id: 'ru', name: 'Русский' }, { id: 'en', name: 'English' }]
 export const $t = (s: string, ...a: unknown[]) => { const t = LANG === 'uz' ? s : DICT[s] ?? EN[s] ?? s; return a.length ? t.replace(/\{(\d)\}/g, (_, i) => String(a[+i])) : t }
 /** Matnlar dastur ochilganda o‘qiladi, shuning uchun til almashganda sahifa qayta ochiladi. */
-export function setLang(l: Lang) { if (l === LANG) return; try { localStorage.setItem(KEY, l) } catch { return } location.reload() }
+export function setLang(l: Lang) { if (l === LANG) return; try { localStorage.setItem(KEY, l); share() } catch { return } location.reload() }
 const UZ = new Map<string, string>(); for (const [u, e] of [...Object.entries(EN), ...Object.entries(RU), ['Bayroq', 'Flag'], ['Baza', 'Base'], ['Bayroq', 'Флаг'], ['Xarobalar', 'Руины']]) if (!UZ.has(e) || u === 'Bayroq' || u === 'Baza' || u === 'Xarobalar') UZ.set(e, u)
 export const toUz = (s: string) => UZ.get(s) ?? s
 /** Nomning oxiriga qo‘shilgani: " (eski)", " nusxa", " 2". */

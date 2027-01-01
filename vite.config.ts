@@ -9,6 +9,11 @@ import { attachOnline } from './server/online.mjs'
 // @ts-expect-error oddiy .mjs fayl
 import { tilPlugin } from './tools/til.mjs'
 
+// @ts-expect-error oddiy .mjs fayl
+import { saqlaPlugin } from './tools/saqla.mjs'
+// @ts-expect-error oddiy .mjs fayl
+import { ilovaPlugin } from './tools/ilova.mjs'
+
 /** "npm run dev" ichida ham xonalar serveri ishlaydi. */
 const online: Plugin = { name: 'online', configureServer(s) { if (s.httpServer) attachOnline(s.httpServer as Server) } }
 /** Ovozlar ham shunday joylanadi. */
@@ -21,6 +26,6 @@ const light = (on: boolean): Plugin => ({
 // "artifact" rejimi: hammasi bitta HTML faylda (havola orqali telefonda ochish uchun).
 export default defineConfig(({ mode }) => ({
   base: './',
-  plugins: [tilPlugin(), vue(), tailwindcss(), online, light(mode === 'artifact'), sounds(mode === 'artifact'), ...(mode === 'artifact' ? [viteSingleFile()] : [])],
-  build: { outDir: mode === 'artifact' ? 'dist-artifact' : 'dist', chunkSizeWarningLimit: 1500 },
+  plugins: [tilPlugin(), vue(), tailwindcss(), online, saqlaPlugin(), ilovaPlugin(mode === 'pages'), light(mode === 'artifact'), sounds(mode === 'artifact'), ...(mode === 'artifact' ? [viteSingleFile()] : [])],
+  build: { outDir: mode === 'artifact' ? 'dist-artifact' : mode === 'pages' ? 'dist-pages' : 'dist', chunkSizeWarningLimit: 1500 },
 }))

@@ -4,7 +4,10 @@ Personaj, minora, xarita va qoidalarni bitta dasturda yasab, shu yerning o‘zid
 Vue 3, TypeScript, Three.js, Tailwind 4. Personaj, bino va buyumlar tayyor realistik modellar (CC0), daraxt, o‘t va yer koddan yasaladi.
 
 ## Ishga tushirish
-`ishga-tushirish.bat` faylini ikki marta bosing (Node.js 20.19 yoki yangiroq kerak). Birinchi marta kutubxonalarni o‘zi o‘rnatadi. O‘yin Chrome yoki Edge ning alohida oynasida (manzil qatorisiz) ochiladi: `tools/oyna.mjs`.
+`ishga-tushirish.bat` faylini ikki marta bosing (Node.js 20.19 yoki yangiroq kerak). Birinchi marta kutubxonalarni o‘zi o‘rnatadi. O‘yin Chrome yoki Edge ning alohida, chekkasiz to‘liq ekranida ochiladi (`tools/oyna.mjs`), sichqonchani shu ekranda `tools/ushla.ps1` ushlab turadi (Alt+Tab bosilsa qo‘yib yuboradi, sozlamada o‘chiriladi). Chiqish: bosh sahifadagi yopish belgisi yoki Alt+F4. Oddiy oyna kerak bo‘lsa, `OYIN_OYNA=1`. Kartalar brauzerda va `%LOCALAPPDATA%\OyinUstaxonasi\saqlov.json` faylida saqlanadi (`tools/saqla.mjs`), shuning uchun o‘yin oynasi va oddiy brauzer bir xil kartalarni ko‘radi.
+
+### Telefonga o‘rnatish
+`main` ga har push bo‘lganda `.github/workflows/pages.yml` o‘yinni GitHub Pages ga qo‘yadi (bir marta: Settings > Pages > Source: GitHub Actions). Telefonda Chrome bilan ochib, bosh sahifadagi “Ilova qilib o‘rnatish” bosiladi. `tools/ilova.mjs` internetsiz ishlashi va yangilanishi uchun sw.js yasaydi. Onlayn xonalar u yerda ishlamaydi.
 
 Kompyuterda jang paytida sichqoncha o‘yin ichida ushlab turiladi (`src/engine/mouseLock.ts`), Esc bo‘shatadi; sozlamalardan o‘chiriladi. Bosh sahifadagi telefon belgisi o‘yinni telefon o‘lchamida ochadi (`src/components/PhoneTest.vue`, `src/engine/device.ts`).
 Qo‘lda: `npm install`, keyin `npm run dev`. Tekshirish: `npm test`, `npm run typecheck`.

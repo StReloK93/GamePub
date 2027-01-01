@@ -1,0 +1,32 @@
+# main ga har push bo‘lganda o‘yinni yig‘ib, GitHub Pages ga qo‘yadi. Bir marta yoqiladi: Settings > Pages > Source: GitHub Actions
+name: Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.qoy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:pages
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist-pages
+      - id: qoy
+        uses: actions/deploy-pages@v5

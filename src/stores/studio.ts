@@ -9,6 +9,7 @@ import { starterItems, type ItemDef } from '../domain/items'
 import { SHOPS } from '../domain/shops'
 import { mapSum } from '../domain/map'
 import { toLang, toUz } from '../lang'
+import { share } from '../engine/saqla'
 import type { AssetDef, AssetKind, Block, BlockType, CharacterDef, Game } from '../domain/types'
 import { clone, muteAll, uid } from '../domain/util'
 import type { Quality } from '../engine/stage'
@@ -161,9 +162,9 @@ export const useStudio = defineStore('studio', () => {
   const say = (t: string, act?: { text: string; run: () => void }) => { toast.value = t; toastDo.value = act ?? null; clearTimeout(tt); tt = window.setTimeout(hush, act ? 6000 : 2600) }
 
   let st = 0
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); saveFailed.value = false } catch { if (!saveFailed.value) say('Saqlab bo‘lmadi: brauzer xotirasi yopiq yoki to‘lgan'); saveFailed.value = true } }
-  watch(data, () => { clearTimeout(st); st = window.setTimeout(save, 400) }, { deep: true })
-  addEventListener('pagehide', save)
+  const save = (last = false) => { try { localStorage.setItem(KEY, JSON.stringify(data)); saveFailed.value = false; share(last) } catch { if (!saveFailed.value) say('Saqlab bo‘lmadi: brauzer xotirasi yopiq yoki to‘lgan'); saveFailed.value = true } }
+  watch(data, () => { clearTimeout(st); st = window.setTimeout(() => save(), 400) }, { deep: true })
+  addEventListener('pagehide', () => save(true))
   addEventListener('hashchange', () => { const v = fromHash(); if (v && v !== view.value) v === 'play' ? (view.value = 'games') : (view.value = v) })
   watch(view, v => { if (location.hash.slice(1) !== HASH[v]) location.hash = HASH[v] })
 
